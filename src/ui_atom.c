@@ -706,6 +706,7 @@ static void availability(struct app *app)
 {
 	atom_del(app->availability_content);
 	atom_widget *content = atom_box_add(app->availability_scroll, ATOM_VERTICAL);
+	atom_box_padding_set(content, 8);
 	app->availability_content = content;
 	atom_scroller_region_show(app->availability_scroll, 0, 0, 1, 1);
 	if (!app->bindings_available) {
