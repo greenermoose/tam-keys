@@ -18,6 +18,7 @@ GUIDANCE
   Fred: "Everything passes"
   Fred: "All worked."
   Fred: "That all worked"
+  Fred: "All works well."
 
 DONE
 
@@ -41,6 +42,9 @@ DONE
     loss and recovery, and cancellation on the desktop.
   - Fred verified macro search, the read-only snippet preview, and
     multiline UTF-8 clipboard transfer on the desktop.
+  - Fred verified macro conflict and validation feedback, recording a
+    key, creating and editing a macro, and canceling and confirming
+    deletion.
 
 FAILED
 

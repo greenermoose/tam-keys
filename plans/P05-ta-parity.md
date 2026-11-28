@@ -47,13 +47,13 @@ on isolated tam-pane at 1× and 1.25×.
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
 | Availability table | Fred verified desktop scrolling after the 0.3.4 refresh. Shared model tests and toolkit label clipping and thumb drag regressions pass. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
 | Try a shortcut and inspect its match | Fred verified active inhibition, Meta+K matching without dispatch, Enter to inspect, focus loss and recovery, and Escape cancellation. Offscreen tests cover symbol and code matching. |
-| Macro list and search | Fred verified description, shortcut, selection, and search on the desktop. Shared macro tests pass. Check counts after adding and deleting. |
+| Macro list and search | Fred verified description, shortcut, selection, search, and counts after adding and deleting. Shared macro tests pass. |
 | Read-only multiline macro preview | Fred verified UTF-8 multiline text, text selection, and that typing leaves the preview unchanged. The fixture stayed byte-identical in headless checks. |
 | Copy command or macro expansion | Fred verified copying the full UTF-8 macro into a second client. Check shortcut command copy and unavailable clipboard feedback. |
-| Add and validate a macro | Offscreen tests save and reload a UTF-8 multiline macro with the real writer. Check conflict and validation feedback on the desktop. |
-| Edit a macro | Offscreen tests cover validation, renaming the original target, stale writes, and draft preservation. Try the editor on the desktop. |
-| Record a macro key | Offscreen tests cover shifted physical codes, release order, dropped inhibition, cancel, and draft preservation. Check real-seat inhibition and Escape recording. |
-| Delete a macro | Offscreen tests cover cancel, deletion, and stale-write rejection. Check the confirmation dialog on the desktop. |
+| Add and validate a macro | Fred verified the assigned-key warning, blank-expansion validation, and saving a two-line macro. Offscreen tests cover UTF-8 saves with the real writer. |
+| Edit a macro | Fred verified editing and saving the description. Offscreen tests cover renaming the original target, stale writes, and draft preservation. |
+| Record a macro key | Fred verified real-seat inhibition and press/release recording. Offscreen tests cover shifted physical codes, release order, dropped inhibition, cancel, and draft preservation. Check Escape recording on the desktop. |
+| Delete a macro | Fred verified cancel and confirmation. Offscreen tests also cover stale-write rejection. |
 | Browsing key bindings and focus | Check Ctrl+1/2/F/U/C/Q, slash, Meta+Backspace, Enter, list navigation, and Escape layering. Check Ctrl+N in Text Macros. |
 | Keyboard scrolling in details and availability | Toolkit tests cover focus, page movement, and scroll bounds at 1× and 1.25×. Tab to the panes and check keyboard scrolling on the desktop. |
 | Fractional scale | Headless output configuration and mapping pass at 1× and 1.25×. Check sharpness, scrollbars, and moving between outputs on the desktop. |
