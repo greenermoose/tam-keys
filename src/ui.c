@@ -10,6 +10,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
 #include "tam_keys_ui.h"
+#include <Edje.h>
 #include <Efreet.h>
 #include <Elementary.h>
 #include <ctype.h>
@@ -1934,17 +1935,17 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	 * Give scrollbars a distinct Tamarack neutral sage-gray thumb (and gold
 	 * when dragged) so they never blend into Elementary's blue list selection.
 	 */
-	elm_config_color_overlay_set("/fg/normal/scroller/bar",
-	                             154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
-	elm_config_color_overlay_set("/fg/normal/scroller/bar/vertical",
-	                             154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
-	elm_config_color_overlay_set("/fg/normal/scroller/bar/horizontal",
-	                             154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
-	elm_config_color_overlay_set("/fg/pressed/scroller/bar/vertical",
-	                             226, 180, 74, 255, 0, 0, 0, 0, 0, 0, 0, 0);
-	elm_config_color_overlay_set("/fg/pressed/scroller/bar/horizontal",
-	                             226, 180, 74, 255, 0, 0, 0, 0, 0, 0, 0, 0);
-	elm_config_color_overlay_apply();
+	edje_color_class_set("/fg/normal/scroller/bar",
+	                     154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	edje_color_class_set("/fg/normal/scroller/bar/vertical",
+	                     154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	edje_color_class_set("/fg/normal/scroller/bar/horizontal",
+	                     154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	edje_color_class_set("/fg/pressed/scroller/bar/vertical",
+	                     226, 180, 74, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	edje_color_class_set("/fg/pressed/scroller/bar/horizontal",
+	                     226, 180, 74, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	edje_color_class_apply();
 
 	tk_app_t app;
 	memset(&app, 0, sizeof(app));
