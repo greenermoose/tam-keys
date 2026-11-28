@@ -3,23 +3,23 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W7
+Updated: 2026-11-28, with W8
 
 STATE
 
-  Version 0.2.2 on dev. Plain make builds the Ta app in
-  build/atom/tam-keys. The Ta header shows a v0.2.2 pill so Meta+K
-  makes the running build obvious. make UI=efl keeps the legacy EFL
-  build (which already had a version pill).
+  Version 0.2.3 on dev. Plain make rebuilds sibling tam-atom then links
+  build/atom/tam-keys against libatom 0.3.4 (B3 scroll translate). The
+  Ta header shows a v0.2.3 pill. Availability thumb drag was broken
+  again because 0.2.2 had linked a stale 0.3.3 archive; that is fixed.
 
 NEXT
 
-  1. The physical keyboard board is 0.2.3.
-  2. The chord preview is 0.2.4.
+  1. The physical keyboard board is 0.2.4.
+  2. The chord preview is 0.2.5.
 
 WAITING FOR FRED
 
-  Nothing.
+  Recheck Availability thumb drag on Meta+K (expect Works as for B3).
 
 WATCH OUT
 
@@ -32,3 +32,5 @@ WATCH OUT
     part of Fred's desktop trial.
   - Packaged Tamlinux may still pin an older EFL tam-keys until a
     later candidate includes Ta-default with a tam-atom build dep.
+  - Ta make always recurses into ATOM_DIR; keep that sibling built or
+    buildable.

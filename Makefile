@@ -85,14 +85,18 @@ TEST_NAMES = test_json test_model test_catalog test_macros test_backend
 TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))
 PPM_RUN = $(OUT)/tests/ppm_vrun
 
-.PHONY: all test sanitize install uninstall clean
+.PHONY: all test sanitize install uninstall clean ensure-atom
 
 all: $(OUT)/tam-keys
 
 ifeq ($(UI),Ta)
-$(ATOM_LIB) $(ATOM_VERSION_H):
-	@echo "Build tam-atom in $(ATOM_DIR) first, or set ATOM_DIR and ATOM_BUILD." >&2
-	@exit 1
+# Always rebuild tam-atom before linking so a newer scroller.c cannot hide
+# behind a stale libatom.a (Availability thumb-drag regression).
+ensure-atom:
+	$(MAKE) -C $(ATOM_DIR)
+
+$(ATOM_LIB) $(ATOM_VERSION_H): ensure-atom
+	@:
 
 $(OUT)/ui_atom.o: $(ATOM_VERSION_H)
 $(OUT)/ui_atom.o: override CFLAGS += -I$(ATOM_DIR)/include -I$(ATOM_BUILD)/include
@@ -141,7 +145,7 @@ $(OUT)/%.o: src/%.c VERSION Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile
+$(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile $(if $(filter Ta,$(UI)),ensure-atom)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(UI_LIBS) $(LIBTAM) -lm
 

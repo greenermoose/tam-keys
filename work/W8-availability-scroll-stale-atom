@@ -1,0 +1,31 @@
+W8 AVAILABILITY SCROLL STALE ATOM
+
+Date: 2026-11-28
+AI harness: Cursor 3.32.4
+AI model: composer
+Continues: W7
+
+GUIDANCE
+
+  Fred: "I can't scroll the availability table again. Fix that bug."
+  Fred: "Implement the plan."
+
+DONE
+
+  - Rebuilt tam-atom so libatom.a and version.h are 0.3.4 with
+    scroll_content (B3). make test passed there.
+  - tam-keys Makefile: ensure-atom runs make -C ATOM_DIR before every
+    Ta link so a newer scroller.c cannot hide behind a stale archive.
+  - Bumped VERSION to 0.2.3; board is now 0.2.4, chords 0.2.5.
+  - Updated ROADMAP, P02, WHATNOW, and this record.
+  - make install PREFIX=$HOME/.local; --version is 0.2.3; binary
+    contains scroll_content; atom version.h is 0.3.4.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Install 0.2.3 and ask Fred to drag the Availability thumb again.
+  Next product work is the 0.2.4 keyboard board.
