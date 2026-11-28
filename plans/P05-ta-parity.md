@@ -45,7 +45,7 @@ on isolated tam-pane at 1× and 1.25×.
 | Counts and reset | Check empty, one, and many results. Reset clears search, group, and modifier while preserving sort. |
 | Shortcut list and split inspector | Offscreen regression checks that both browser tabs fill the window vertically. Verify this on the desktop. Check pointer selection, keyboard navigation, divider resize, and retention after filters or refresh. Selecting a row should never dispatch its binding. |
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
-| Availability table | Shared model tests and toolkit label clipping and thumb drag regressions pass. On the desktop, drag the thumb from top to bottom and back, scroll with the wheel or touchpad, and check that labels stay inside the border. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
+| Availability table | Fred verified desktop scrolling after the 0.3.4 refresh. Shared model tests and toolkit label clipping and thumb drag regressions pass. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
 | Try a shortcut and inspect its match | Offscreen tests cover confirmed capture and matching by symbol and code. Check activation, focus loss, and cancellation on the desktop. |
 | Macro list and search | Shared macro tests pass. Check description, shortcut, selection, search, and counts on the desktop. |
 | Read-only multiline macro preview | Both a UTF-8 fixture and empty macros mapped and closed headlessly. Fixture stayed byte-identical. Check visible text and selection on the desktop. |

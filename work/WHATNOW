@@ -9,7 +9,8 @@ STATE
 
   Version 0.2.0 on dev. Plain make builds the full EFL app. The Ta
   preview for Fred's desktop trial uses tam-atom 0.3.4, which improves
-  Availability table dragging. B5's layout fix is in the trial.
+  Availability table dragging. Fred verified scrolling on the desktop.
+  B5's layout fix is in the trial.
   Core, macro workflow and headless 1x and 1.25x checks pass.
   The installed EFL 0.1.9 remains Fred's verified desktop build.
 

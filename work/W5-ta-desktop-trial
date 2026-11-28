@@ -13,6 +13,7 @@ GUIDANCE
   Fred: "Scrolling the availability table creates problems."
   Fred: "But scrolling the available table glitches. I can only click
   the scroll control, not drag it. Scrolling on this screen is painful."
+  Fred: "Works."
 
 DONE
 
@@ -28,7 +29,8 @@ DONE
   - Rebuilt with tam-atom 0.3.3 after labels drew outside the Availability
     table. The toolkit clipping regression and Ta tests passed.
   - Updated the trial to tam-atom 0.3.4 after Fred reported drag lag.
-    The drag regression and both full suites passed.
+    The drag regression and both full suites passed. Fred verified
+    Availability table scrolling on the desktop.
 
 FAILED
 
