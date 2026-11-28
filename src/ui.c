@@ -1930,6 +1930,22 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_policy_set(ELM_POLICY_QUIT, ELM_POLICY_QUIT_LAST_WINDOW_CLOSED);
 	elm_config_font_hint_type_set(EVAS_FONT_HINTING_BYTECODE);
 
+	/*
+	 * Give scrollbars a distinct Tamarack neutral sage-gray thumb (and gold
+	 * when dragged) so they never blend into Elementary's blue list selection.
+	 */
+	elm_config_color_overlay_set("/fg/normal/scroller/bar",
+	                             154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	elm_config_color_overlay_set("/fg/normal/scroller/bar/vertical",
+	                             154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	elm_config_color_overlay_set("/fg/normal/scroller/bar/horizontal",
+	                             154, 163, 145, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	elm_config_color_overlay_set("/fg/pressed/scroller/bar/vertical",
+	                             226, 180, 74, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	elm_config_color_overlay_set("/fg/pressed/scroller/bar/horizontal",
+	                             226, 180, 74, 255, 0, 0, 0, 0, 0, 0, 0, 0);
+	elm_config_color_overlay_apply();
+
 	tk_app_t app;
 	memset(&app, 0, sizeof(app));
 	snprintf(app.modifier, sizeof(app.modifier), "all");
