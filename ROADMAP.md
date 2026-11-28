@@ -1,0 +1,66 @@
+# tam-keys roadmap
+
+`tam-keys` is Tamlinux's graphical Keybinding Explorer and Text Macro
+Manager, written in C17 with EFL (Elementary) and `libtam`.
+
+- **Current version:** `0.1.0` (branch `dev`)
+- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02–PH04 planned).
+- **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
+  patch marks milestones or fixes within it.
+
+## Phase summary
+
+| Phase | Versions | Goal | Plan | Status |
+| --- | --- | --- | --- | --- |
+| **PH01** | 0.1.x | Replicate the Quickshell Keybinding Explorer in C17 + EFL with `tam-pane` IPC, shortcut capture, and text macro management | [P01-parity-foundation.md](plans/P01-parity-foundation.md) | Done (2026-11-27) |
+| **PH02** | 0.2.x | Add physical keyboard layout visualizer (`fred.keyboard` board view) and `tam-pane` one-handed chord composer preview | [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md) | Planned |
+| **PH03** | 0.3.x | Browse per-application Tamlinux keymaps (`keys/keybindings.md`) and edit user bindings in the shared `libtam` format | [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md) | Planned |
+| **PH04** | 1.0.0 | Retire the Quickshell Keybinding Explorer service and make `tam-keys` Tamlinux's sole shortcut explorer (only on Fred's word) | [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md) | Planned |
+
+## Decided
+
+Fred decided these on 2026-11-27:
+
+- Use EFL (Enlightenment Foundation Libraries / Elementary) instead of
+  Quickshell to build `tam-keys` in its own repository following the
+  `tam-idol` standard.
+- Start by replicating the full functionality of the Quickshell Keybinding
+  Explorer (live shortcut browsing, search, modifier/group filters, sort
+  order, curated + custom metadata catalog, availability table, Wayland
+  shortcut-inhibited "Try a shortcut" capture mode, and `Meta + Alt` text
+  macro management).
+- Launch `tam-keys` on `Meta + K` when running `tam-pane`.
+
+## Phases and milestones
+
+### Phase PH01: Quickshell Explorer parity in EFL (0.1.x) — [P01-parity-foundation.md](plans/P01-parity-foundation.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.1.0** | `tam-idol 1.5.0` repository, pure C17 model/catalog/macro engine, native `tam-pane` socket IPC + Hyprland fallback, EFL two-pane Shortcuts & Text Macros UI, Wayland shortcut inhibitor capture mode, unit/headless test suite, and `Meta + K` launch in `tam-pane` | Done (2026-11-27) |
+
+### Phase PH02: Physical keyboard board and chord composer view (0.2.x) — [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.2.0** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
+| **0.2.1** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
+
+### Phase PH03: Cross-application keymaps and interactive rebinding (0.3.x) — [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.0** | Application keymap browser reading `keys/keybindings.md` and standard `Ctrl`/`Alt` maps across `tam-pane`, `tam-last`, `tam-clam`, `tam-edit`, `tam-file`, `tam-view`, and `tam` | Planned |
+| **0.3.1** | Interactive user shortcut rebinding with 3-physical-key ceiling validation and collision checks | Planned |
+
+### Phase PH04: Retire Quickshell Keybinding Explorer (1.0.0) — [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **1.0.0** | Remove `src/desktop/shell/services/keybindings/` from Quickshell and make `tam-keys` the sole Tamlinux shortcut explorer (only on Fred's word) | Planned |
+
+## How a milestone is done
+
+A milestone is done when its acceptance checks in the phase plan pass and
+Fred has tried the build. When a milestone lands, bump `VERSION`, update
+the phase plan's status, and update this roadmap in the same change.

@@ -1,0 +1,42 @@
+# P02: Physical keyboard board and chord composer view (0.2.x)
+
+**Status:** not started (planned)
+
+## Goal
+
+Integrate the physical keyboard diagram visualizer from `fred.keyboard`
+and a live `tam-pane` one-handed chord composer preview into `tam-keys`.
+
+## Versions
+
+- **0.2.0** Physical keyboard layout canvas in EFL rendering
+  field-observed keyboard geometries (Lenovo Calliope, HP 15-f233wm, and
+  generic 104-key fallback), tinting bound keys, highlighting pressed
+  keys live, and listing orphan bindings (`F13`–`F24`, media keys not on
+  the attached board).
+- **0.2.1** Live `tam-pane` one-handed chord composer viewer subscribing
+  to `chord` events over `$TAM_PANE_SOCKET` to display the `Caps Lock` /
+  `Right Alt` state machine (`pluripotent`, `building`, `caps_lock`) and
+  matching commands.
+
+## Acceptance
+
+- Physical keyboard diagram renders accurately for detected USB/PS2
+  boards and falls back cleanly to the generic 104-key layout.
+- Hovering or clicking a key on the diagram filters and inspects all
+  chords bound to that physical keycode or symbol.
+
+## Dependencies
+
+- None beyond PH01.
+
+## Risks
+
+- Keeping custom canvas drawing crisp across fractional HiDPI scales in
+  EFL; mitigate by scaling Evas canvas geometry with the window's scale
+  factor.
+
+## Open points
+
+- Whether `fred.keyboard` bar widget launches `tam-keys --section board`
+  once `0.2.0` lands.

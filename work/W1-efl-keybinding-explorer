@@ -1,0 +1,50 @@
+W1 EFL KEYBINDING EXPLORER AND TAM-IDOL REPOSITORY
+
+Date: 2026-11-27
+AI harness: agy 1.5.18
+AI model: gemini-4-argon-medium
+Commits: initial
+
+GUIDANCE
+
+  Fred: "Use EFL instead of Quickshell to create a version of our
+  Keybinding Explorer. Create a new repo called tam-keys for it. Build
+  it and let me launch it when I'm running tam-pane bound to Meta + K.
+  Start by replicating the functionality of the Quickshell version of
+  the Keybinding Explorer. Prepare a ROADMAP and complete repo based on
+  the tam-idol standard."
+
+DONE
+
+  - Created the tam-keys repository on branch dev following the
+    tam-idol 1.5.0 standard (README, COPYRIGHT, LICENSE, VERSION 0.1.0,
+    ROADMAP.md with PH01-PH04, UPSTREAM.md, AI-BLAME.md, .gitignore,
+    arch/, bugs/, ideas/, keys/, plans/P01-P04, reviews/, sandbox/,
+    tools/, work/). Verified with ../tam-idol/tools/idol-check.
+  - Implemented the pure C17 keybinding explorer model (src/model.c),
+    221-entry curated metadata catalog plus custom JSON catalog loader
+    (src/catalog.c, src/catalog_data.h), text macro parser/validator
+    (src/macros.c), and live tam-pane Unix socket / Hyprland backend
+    using libtam (src/backend.c).
+  - Implemented the Wayland keyboard-shortcuts-inhibit-unstable-v1
+    client (src/inhibit.c) and EFL Elementary two-pane UI (src/ui.c)
+    with Tamarack styling, Shortcuts and Text Macros tabs (Ctrl+1 /
+    Ctrl+2), search, Modifier/Group/Sort filters, Availability table,
+    Try a shortcut Capture Mode, and Text Macros CRUD via tam-macro.
+  - Passed make, make test (test_model, test_catalog, test_macros,
+    test_backend, test_tam_pane_headless.sh), and make sanitize
+    (ASan+UBSan), and installed tam-keys to ~/.local/bin/tam-keys.
+
+FAILED
+
+  - Initial Elementary list selection callback passed the app pointer as
+    item data while also calling elm_object_item_data_set with the row
+    index, overwriting the callback data pointer. Fixed by storing the
+    app pointer on the list Evas_Object via evas_object_data_get and
+    passing the row index as the item callback data.
+
+HANDOFF
+
+  - PH01 (0.1.0) is complete and installed. Next is PH02 (0.2.0
+    physical keyboard layout diagram and 0.2.1 one-handed chord
+    composer preview) in plans/P02-keyboard-board-and-chord-integration.md.

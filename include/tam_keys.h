@@ -1,0 +1,204 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef TAM_KEYS_H
+#define TAM_KEYS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifndef TK_VERSION
+#define TK_VERSION "0.1.0"
+#endif
+
+#define TK_MAX_TEXT (4u * 1024u * 1024u)
+#define TK_MAX_BINDS 4096u
+#define TK_MAX_FIELD 1024u
+#define TK_MAX_KEY 128u
+#define TK_MAX_CHORD_PARTS 6u
+#define TK_MAX_MACRO_TEXT 10000u
+
+/* Hyprland / KeybindingsModel modifier bits */
+#define TK_MOD_SHIFT 1u
+#define TK_MOD_CTRL  4u
+#define TK_MOD_ALT   8u
+#define TK_MOD_META  64u
+
+typedef struct {
+	uint32_t modmask;
+	char key[TK_MAX_KEY];
+	char description[TK_MAX_FIELD];
+	char dispatcher[TK_MAX_KEY];
+	char arg[TK_MAX_FIELD];
+	bool locked;
+} tk_bind_t;
+
+typedef struct {
+	uint32_t mask;
+	const char *key;
+	const char *dispatcher;
+	const char *arg;
+	const char *action;
+	const char *why;
+	const char *mnemonic;
+} tk_catalog_entry_t;
+
+typedef struct {
+	uint32_t mask;
+	char key[TK_MAX_KEY];
+	char dispatcher[TK_MAX_KEY];
+	char arg[TK_MAX_FIELD];
+	char action[TK_MAX_FIELD];
+	char why[TK_MAX_FIELD];
+	char mnemonic[TK_MAX_FIELD];
+} tk_custom_catalog_entry_t;
+
+typedef struct {
+	char display[TK_MAX_FIELD];
+	char dispatcher[TK_MAX_KEY];
+	char arg[TK_MAX_FIELD];
+	char does[TK_MAX_FIELD];
+	char combo[TK_MAX_KEY];
+	char chord[TK_MAX_CHORD_PARTS][64];
+	size_t chord_len;
+	uint32_t modmask;
+	char key[TK_MAX_KEY];
+	char group[32];
+	char explanation[TK_MAX_FIELD];
+	char rationale[TK_MAX_FIELD];
+	char mnemonic[TK_MAX_FIELD];
+	bool unlabeled;
+} tk_row_t;
+
+typedef struct {
+	char key[TK_MAX_KEY];
+	char label[TK_MAX_KEY];
+	char cells[4][TK_MAX_FIELD]; /* masks: 64, 72, 68, 65 */
+} tk_avail_row_t;
+
+typedef struct {
+	tk_avail_row_t *rows;
+	size_t nrows;
+	tk_row_t *other;
+	size_t nother;
+} tk_availability_t;
+
+typedef struct {
+	char key[TK_MAX_KEY];
+	char description[TK_MAX_FIELD];
+	char *text;
+	char combo[TK_MAX_KEY];
+} tk_macro_t;
+
+/* ---- Pure model functions (src/model.c) ---- */
+
+uint32_t tk_modmask_from_names(const char *mods_text);
+const char *tk_mods_text(uint32_t modmask, char *buf, size_t buflen);
+const char *tk_key_label(const char *key, char *buf, size_t buflen);
+void tk_combo_text(uint32_t modmask, const char *key, char *buf, size_t buflen);
+size_t tk_chord_keys(uint32_t modmask, const char *key,
+                     char out[TK_MAX_CHORD_PARTS][64]);
+void tk_action_text(const char *dispatcher, const char *arg,
+                    char *buf, size_t buflen);
+const char *tk_action_group(const char *text);
+const char *tk_find_explanation(const char *dispatcher, const char *arg);
+int tk_natural_compare(const char *a, const char *b);
+
+/* Parse bindings from tam-pane `binds` reply lines, `hyprctl binds` text, or
+ * a JSON array. Caller frees `*out_binds`. Returns count. */
+size_t tk_parse_pane_binds(const char *text, tk_bind_t **out_binds);
+size_t tk_parse_hypr_binds(const char *text, tk_bind_t **out_binds);
+size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds);
+size_t tk_parse_binds(const char *text, tk_bind_t **out_binds);
+
+/* Build sorted explorer rows from bindings text and optional Lua command scan
+ * table. `custom_catalog` is searched before the built-in catalog.
+ * Caller frees `*out_rows`. */
+size_t tk_explorer_records(const char *bindings_text,
+                           const char *commands_text,
+                           bool include_static,
+                           const tk_custom_catalog_entry_t *custom_catalog,
+                           size_t ncustom,
+                           tk_row_t **out_rows);
+
+/* Filter and sort explorer rows. Caller frees `*out_filtered`. */
+size_t tk_filter_explorer(const tk_row_t *rows, size_t nrows,
+                          const char *modifier, const char *group,
+                          const char *query, const char *sort_order,
+                          tk_row_t **out_filtered);
+
+/* Availability matrix (Meta, +Alt, +Ctrl, +Shift) and other rows. */
+const char *tk_availability_key_label(const char *key);
+void tk_availability_build(const tk_row_t *rows, size_t nrows,
+                           tk_availability_t *out);
+void tk_availability_free(tk_availability_t *avail);
+
+/* Match captured chord by modmask and either key symbol or `code:<scancode>`.
+ * Caller frees `*out_matches`. */
+size_t tk_captured_bindings(const tk_row_t *rows, size_t nrows,
+                            uint32_t modmask, const char *key,
+                            uint32_t native_scancode,
+                            tk_row_t **out_matches);
+
+/* Format records as "display\tdispatcher\targ\n" (or "--print" display-only).
+ * Caller frees returned string. */
+char *tk_format_records(const tk_row_t *rows, size_t nrows, bool display_only);
+
+/* ---- Curated & custom catalog (src/catalog.c) ---- */
+
+extern const tk_catalog_entry_t tk_builtin_catalog[];
+extern const size_t tk_builtin_catalog_count;
+
+size_t tk_parse_custom_catalog(const char *json_text,
+                               tk_custom_catalog_entry_t **out_entries);
+const tk_catalog_entry_t *tk_find_builtin_metadata(uint32_t modmask,
+                                                   const char *key,
+                                                   const char *dispatcher,
+                                                   const char *arg);
+const tk_custom_catalog_entry_t *tk_find_custom_metadata(
+	const tk_custom_catalog_entry_t *custom, size_t ncustom,
+	uint32_t modmask, const char *key,
+	const char *dispatcher, const char *arg);
+
+/* ---- Text macros (src/macros.c) ---- */
+
+void tk_macro_key_identity(const char *raw_key, char *out, size_t out_len);
+void tk_macro_chord(const char *raw_key, char *out, size_t out_len);
+bool tk_validate_macro(const char *raw_key, const char *text,
+                       char *err_buf, size_t err_len);
+/* If a non-macro binding exists on Meta + Alt + key (modmask 72), writes its
+ * action name(s) into `conflict_buf` and returns true. */
+bool tk_macro_conflict(const tk_row_t *rows, size_t nrows,
+                       const char *raw_key,
+                       char *conflict_buf, size_t conflict_len);
+
+size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros);
+void tk_macros_free(tk_macro_t *macros, size_t nmacros);
+char *tk_format_macros_json(const tk_macro_t *macros, size_t nmacros);
+size_t tk_filter_macros(const tk_macro_t *macros, size_t nmacros,
+                        const char *query, tk_macro_t **out_filtered);
+
+/* ---- Live compositor & system backend (src/backend.c) ---- */
+
+/* Query live bindings from tam-pane ($TAM_PANE_SOCKET) or Hyprland fallback,
+ * load user metadata from $XDG_CONFIG_HOME/tamlinux/keybindings-metadata.json,
+ * and populate `*out_rows`. Returns true if compositor reported bindings. */
+bool tk_backend_load_rows(bool include_static, tk_row_t **out_rows,
+                          size_t *out_nrows);
+
+/* Load user macros from $XDG_CONFIG_HOME/tamlinux/macros.json. */
+size_t tk_backend_load_macros(tk_macro_t **out_macros, char **out_raw_json);
+
+/* Atomically replace macros via `tam-macro replace`, passing `{macros, expected}`
+ * on stdin. Returns true on success, or writes error message into `err_buf`. */
+bool tk_backend_save_macros(const tk_macro_t *macros, size_t nmacros,
+                            const char *expected_json,
+                            char *err_buf, size_t err_len);
+
+/* Copy UTF-8 text to Wayland clipboard via `wl-copy`. */
+bool tk_backend_copy_clipboard(const char *text);
+
+/* Resolve the executable path of an exec/spawn command argument using
+ * libtam's tam_which(). Caller frees returned path (NULL if not found). */
+char *tk_backend_resolve_command_path(const char *dispatcher, const char *arg);
+
+#endif /* TAM_KEYS_H */

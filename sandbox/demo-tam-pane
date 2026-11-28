@@ -1,0 +1,17 @@
+#!/bin/sh
+# Launch tam-keys against a nested or headless tam-pane instance with sample
+# bindings and macros, without touching the host desktop.
+set -eu
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+bin="$repo/build/tam-keys"
+if [ ! -x "$bin" ]; then
+	make -C "$repo"
+fi
+
+if [ -n "${TAM_PANE_SOCKET:-}" ] && [ -S "${TAM_PANE_SOCKET}" ]; then
+	exec "$bin" "$@"
+fi
+
+echo "Running tam-keys --print with live or fallback bindings:"
+exec "$bin" --print "$@"

@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * tam-keys: the Tamlinux Keybinding Explorer and Text Macro Manager.
+ */
+#define _POSIX_C_SOURCE 200809L
+#include "tam_keys.h"
+#include "tam_keys_ui.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <tam.h>
+
+static void print_usage(FILE *fp) {
+	fprintf(fp,
+		"usage: tam-keys [options]\n"
+		"\n"
+		"Options:\n"
+		"  --section shortcuts|macros   open directly to the given section\n"
+		"  --print, -p                  print formatted 'combo -> action' list\n"
+		"  --records                    print 'display\\tdispatcher\\targ' rows\n"
+		"  --close-after-ms MS          auto-close window after MS (for tests)\n"
+		"  --version, -v                print version\n"
+		"  --help, -h                   print this help message\n");
+}
+
+int main(int argc, char **argv) {
+	if (tam_install_guard("tam-keys") != 0)
+		return 1;
+
+	bool mode_print = false;
+	bool mode_records = false;
+	const char *section = "shortcuts";
+	int auto_close_ms = 0;
+
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-v") == 0) {
+			printf("tam-keys %s\n", TK_VERSION);
+			return 0;
+		}
+		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+			print_usage(stdout);
+			return 0;
+		}
+		if (strcmp(argv[i], "--print") == 0 || strcmp(argv[i], "-p") == 0) {
+			mode_print = true;
+			continue;
+		}
+		if (strcmp(argv[i], "--records") == 0) {
+			mode_records = true;
+			continue;
+		}
+		if (strcmp(argv[i], "--section") == 0 && i + 1 < argc) {
+			section = argv[++i];
+			continue;
+		}
+		if (strcmp(argv[i], "--close-after-ms") == 0 && i + 1 < argc) {
+			auto_close_ms = atoi(argv[++i]);
+			continue;
+		}
+		fprintf(stderr, "tam-keys: unknown option '%s'\n", argv[i]);
+		print_usage(stderr);
+		return 2;
+	}
+
+	if (mode_print || mode_records) {
+		tk_row_t *rows = NULL;
+		size_t nrows = 0;
+		tk_backend_load_rows(true, &rows, &nrows);
+		if (!rows || nrows == 0) {
+			fprintf(stderr,
+			        "tam-keys: the compositor reported no keybindings\n");
+			free(rows);
+			return 1;
+		}
+		char *formatted = tk_format_records(rows, nrows, mode_print);
+		free(rows);
+		if (!formatted)
+			return 1;
+		fputs(formatted, stdout);
+		free(formatted);
+		return 0;
+	}
+
+	return tk_ui_run(argc, argv, section, auto_close_ms);
+}

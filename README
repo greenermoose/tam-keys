@@ -1,0 +1,107 @@
+TAM-KEYS - THE TAMLINUX KEYBINDING EXPLORER AND MACRO MANAGER
+
+tam-keys is Tamlinux's native graphical Keybinding Explorer and Text Macro
+Manager, built in C17 with EFL (Enlightenment Foundation Libraries /
+Elementary) and libtam. It replaces the Quickshell Keybinding Explorer
+service with a standalone Wayland client that queries live bindings over
+tam-pane's Unix socket IPC (with a Hyprland fallback), attaches curated
+and personal shortcut explanations, intercepts shortcuts safely in Capture
+Mode via Wayland's keyboard-shortcuts-inhibit protocol, and manages
+Meta + Alt text expansion macros.
+
+Follows the tam-idol 1.5.0 standard.
+
+
+WHAT IT DOES
+
+  Shortcuts Explorer (Ctrl+1):
+    Reads live bindings from tam-pane ($TAM_PANE_SOCKET `binds` query) or
+    Hyprland (`hyprctl binds` plus the Lua config command scan). Joins
+    each binding to the packaged explanation catalog (244 default entries)
+    and optional user metadata in
+    $XDG_CONFIG_HOME/tamlinux/keybindings-metadata.json only when the
+    modifier mask, key, dispatcher, and argument match.
+
+    Filters by search query (across chord, action, command, group,
+    explanation, rationale, and mnemonic), modifier family (All, Meta,
+    Meta + Alt, Meta + Ctrl, Meta + Shift), and group (All groups,
+    Workspaces, Windows, Media and display, Applications, Other), and
+    sorts by Action name or Key.
+
+    The detail inspector shows the action's group and dispatcher badges,
+    keycap pills, What it does (Action), Why this shortcut (suggested),
+    Remember it (mnemonic), Command & Arguments, and the resolved
+    Executable Path on PATH (using libtam's tam_which).
+
+  Availability Table:
+    Shows a five-column matrix (Key, Meta, + Alt, + Ctrl, + Shift) across
+    letters, digits, punctuation, and navigation keys, plus a list of
+    other modifier combinations and unmodified keys.
+
+  Try a Shortcut (Capture Mode):
+    Requests a zwp_keyboard_shortcuts_inhibit_manager_v1 inhibitor for
+    the tam-keys window while focused so bound combinations (Meta+K,
+    Meta+Return, etc.) reach tam-keys instead of firing in the compositor.
+    Displays the pressed keycaps and full matched action details. Pressing
+    Enter jumps to the captured shortcut in the main list; Escape returns.
+
+  Text Macros Manager (Ctrl+2):
+    Reads $XDG_CONFIG_HOME/tamlinux/macros.json, searches macros by key,
+    description, or expansion text, and previews character and line
+    counts. Supports adding, editing, recording a macro key (with live
+    Meta + Alt conflict detection against system bindings and existing
+    macros), copying macro text to the Wayland clipboard (wl-copy), and
+    deleting macros with confirmation, saving atomically through
+    `tam-macro replace`.
+
+
+BUILDING AND RUNNING
+
+  Needs: a C17 compiler, make, pkg-config, efl (elementary, ecore-wl2),
+  wayland-client, wayland-protocols, libxkbcommon, and libtam installed
+  under LIBTAM_PREFIX (default $HOME/.local).
+
+    make              build build/tam-keys
+    make test         run unit tests and headless tam-pane checks
+    make sanitize     build and run unit tests with ASan and UBSan
+    make install      install to PREFIX (default $HOME/.local)
+    make uninstall    remove the installed binary
+    make clean        remove build/
+
+  Command-line options:
+
+    tam-keys                     open the graphical Keybinding Explorer
+    tam-keys --section macros    open directly to the Text Macros tab
+    tam-keys --print | -p        print formatted "combo -> action" lines
+    tam-keys --records           print "display<TAB>dispatcher<TAB>arg"
+    tam-keys --version | -v      print version
+    tam-keys --help | -h         print usage
+
+  In tam-pane, press Meta + K to launch tam-keys.
+
+
+WHERE THINGS ARE
+
+  src/, include/   the C17 source and headers
+  tests/           unit tests and headless tam-pane integration checks
+  tools/           helper scripts for catalog generation and checks
+  sandbox/         interactive demos for trying tam-keys in tam-pane
+  arch/            architecture: principles, data structures, dependencies
+  bugs/            one record per bug (B1, B2, ...)
+  ideas/           ideas and design notes from prior explorers
+  keys/            tam-keys keyboard bindings, linked to tam-idol's standard
+  plans/           one plan per work phase (P01, P02, ...)
+  reviews/         one record per review (R1, R2, ...)
+  work/            WHATNOW (read it first) and work session records (W1, ...)
+  ROADMAP.md       phases, milestones, and status
+  UPSTREAM.md      every piece of code taken from another project
+  AI-BLAME.md      how AI work is recorded here
+  COPYRIGHT        copyright and license notices
+  LICENSE          GNU General Public License, version 3
+
+
+LICENSE
+
+  tam-keys is free software under the GNU General Public License, version
+  3 or later. Code and data adapted from other projects keep their notices;
+  see COPYRIGHT and UPSTREAM.md.
