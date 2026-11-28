@@ -1,6 +1,7 @@
 # P05 · tam-keys on tam-atom (Ta)
 
-**Status** 0.2.0 Ta desktop trial prepared. Fred’s results are pending.
+**Status** 0.2.0 Ta functional parity checks passed. Physical-output
+appearance is the remaining desktop check.
 
 Build with `make UI=Ta` and run `build/atom/tam-keys`. Plain `make` builds
 the EFL app. Each row uses EFL 0.1.9 as the baseline. Try the desktop
@@ -37,28 +38,30 @@ on isolated tam-pane at 1× and 1.25×.
 | EFL 0.1.9 feature | Ta preview evidence and remaining check |
 | --- | --- |
 | Open Shortcuts or Text Macros with `--section` | Both sections mapped and auto-closed on headless tam-pane at 1× and 1.25×. |
-| Live shortcut source and unavailable state | Headless startup exercised live IPC and an empty binding fixture. Check the empty presentation and reload on the desktop. |
+| Live shortcut source and unavailable state | Headless startup exercised live IPC. Offscreen, Ctrl+U transitioned from live results to zero results and back. The empty Availability view reported that no bindings were available. |
 | Search shortcuts with multiple terms | Fred verified multi-term search, no results, and clearing the query on the desktop. Shared model tests pass. |
 | Modifier filter | Fred verified combined modifier and group filters on the desktop. Shared model tests pass. |
 | Group filter | Fred verified combined modifier and group filters on the desktop. Shared model tests pass. |
-| Sort by action name or key | Fred verified switching to Key and retaining that sort on reset. Shared model tests pass. Check retained row selection. |
+| Sort by action name or key | Fred verified switching to Key and retaining that sort on reset. Offscreen checks verified retaining the selected binding when sorting. |
 | Counts and reset | Fred verified result counts, including zero, and reset restoring the full list while preserving sort. |
-| Shortcut list and split inspector | Fred verified pointer and keyboard selection, inspector updates, divider resize, and no shortcut dispatch. Offscreen height regression passes. Check selection retention after filters or refresh. |
-| Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
-| Availability table | Fred verified desktop scrolling after the 0.3.4 refresh. Shared model tests and toolkit label clipping and thumb drag regressions pass. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
+| Shortcut list and split inspector | Fred verified pointer and keyboard selection, inspector updates, divider resize, and no shortcut dispatch. Offscreen checks verified selection retention across filters and refresh. |
+| Inspector metadata and executable path | Offscreen checks verified action, keycaps, group, dispatcher, explanation, rationale, mnemonic, arguments, and resolved path against a fixture. |
+| Availability table | Fred verified desktop scrolling after the 0.3.4 refresh. Offscreen checks verified filled and missing cells, other modifier combinations, unmodified shortcuts, and Back. |
 | Try a shortcut and inspect its match | Fred verified active inhibition, Meta+K matching without dispatch, Enter to inspect, focus loss and recovery, and Escape cancellation. Offscreen tests cover symbol and code matching. |
 | Macro list and search | Fred verified description, shortcut, selection, search, and counts after adding and deleting. Shared macro tests pass. |
 | Read-only multiline macro preview | Fred verified UTF-8 multiline text, text selection, and that typing leaves the preview unchanged. The fixture stayed byte-identical in headless checks. |
-| Copy command or macro expansion | Fred verified copying the full UTF-8 macro into a second client. Check shortcut command copy and unavailable clipboard feedback. |
+| Copy command or macro expansion | Fred verified copying the full UTF-8 macro into a second client. An offscreen check verified the command payload passed to the same clipboard API and both success and unavailable feedback. |
 | Add and validate a macro | Fred verified the assigned-key warning, blank-expansion validation, and saving a two-line macro. Offscreen tests cover UTF-8 saves with the real writer. |
 | Edit a macro | Fred verified editing and saving the description. Offscreen tests cover renaming the original target, stale writes, and draft preservation. |
-| Record a macro key | Fred verified real-seat inhibition and press/release recording. Offscreen tests cover shifted physical codes, release order, dropped inhibition, cancel, and draft preservation. Check Escape recording on the desktop. |
+| Record a macro key | Fred verified real-seat inhibition and press/release recording. Offscreen tests cover recording Escape, shifted physical codes, release order, dropped inhibition, cancel, and draft preservation. |
 | Delete a macro | Fred verified cancel and confirmation. Offscreen tests also cover stale-write rejection. |
-| Browsing key bindings and focus | Check Ctrl+1/2/F/U/C/Q, slash, Meta+Backspace, Enter, list navigation, and Escape layering. Check Ctrl+N in Text Macros. |
-| Keyboard scrolling in details and availability | Toolkit tests cover focus, page movement, and scroll bounds at 1× and 1.25×. Tab to the panes and check keyboard scrolling on the desktop. |
-| Fractional scale | Headless output configuration and mapping pass at 1× and 1.25×. Check sharpness, scrollbars, and moving between outputs on the desktop. |
+| Browsing key bindings and focus | Offscreen checks exercised Ctrl+1/2/F/U/C/Q/N, slash, Meta+Backspace, Enter, list navigation, and Escape in search, Availability, and the macro editor. |
+| Keyboard scrolling in details and availability | Offscreen checks exercised Tab to the inspector, Page Down and Home there, and Page Down, End, and Home in Availability at 1× and 1.25×. |
+| Fractional scale | A mapped Ta window moved 1× → 1.25× → 1× on isolated outputs and kept correct pane heights and padding. Physical-output sharpness and appearance remain Fred's check. |
 | CLI help, version, print, records, and timed close | Shared CLI. Both builds report 0.2.0 and agree on fixture print and records. Headless tests exercise timed close. |
 
 The default EFL suite includes its original fractional-scale regression.
-The Ta executable dynamically links libc and libm. Measure startup and
-RSS against EFL once workflows are at parity.
+The Ta executable dynamically links libc and libm. In five alternating
+launches per interface on isolated tam-pane at 1×, median time to map was
+15.4 ms for Ta and 278.4 ms for EFL. Median process RSS measured 200 ms
+after mapping was 10.7 MiB for Ta and 56.4 MiB for EFL.

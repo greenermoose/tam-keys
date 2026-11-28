@@ -19,6 +19,7 @@ GUIDANCE
   Fred: "All worked."
   Fred: "That all worked"
   Fred: "All works well."
+  Fred: "How much of this can you do yourself? This is getting tedious."
 
 DONE
 
@@ -45,6 +46,9 @@ DONE
   - Fred verified macro conflict and validation feedback, recording a
     key, creating and editing a macro, and canceling and confirming
     deletion.
+  - Automated the remaining functional checks at 1x and 1.25x.
+    Headless output moves preserved pane geometry in both directions.
+    The startup and RSS comparison is in the parity checklist.
 
 FAILED
 
@@ -52,5 +56,5 @@ FAILED
 
 HANDOFF
 
-  Fred's desktop trial is ready. Use its results to guide parity fixes
-  or the default switch.
+  Functional checks passed. Physical-output appearance remains open
+  before Fred accepts parity.
