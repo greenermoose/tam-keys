@@ -7,8 +7,8 @@ Updated: 2026-11-27, with W1
 
 STATE
 
-  Version 0.1.7 on branch dev. Follows the tam-idol 1.5.0 standard.
-  Phase PH01 (P01-parity-foundation.md) is complete (W1) with 0.1.1–0.1.7 polish:
+  Version 0.1.8 on branch dev. Follows the tam-idol 1.5.0 standard.
+  Phase PH01 (P01-parity-foundation.md) is complete (W1) with 0.1.1–0.1.8 polish:
   - Pure C17 model, 244-entry curated BindingCatalog + custom JSON
     metadata loader, and Meta+Alt text macro parser/validator.
   - Native tam-pane Unix socket IPC client (via libtam tam_sock) with

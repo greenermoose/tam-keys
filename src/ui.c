@@ -1905,6 +1905,24 @@ static void on_inhibit_state_changed(void *data, bool active) {
 		rebuild_capture_view(app);
 }
 
+static void on_hidpi_scale_changed(void *data, double scale) {
+	(void)scale;
+	tk_app_t *app = data;
+	edje_color_class_apply();
+	if (app->shortcut_list) {
+		elm_scroller_policy_set(app->shortcut_list,
+		                        ELM_SCROLLER_POLICY_OFF,
+		                        ELM_SCROLLER_POLICY_ON);
+		elm_list_go(app->shortcut_list);
+	}
+	if (app->macro_list) {
+		elm_scroller_policy_set(app->macro_list,
+		                        ELM_SCROLLER_POLICY_OFF,
+		                        ELM_SCROLLER_POLICY_ON);
+		elm_list_go(app->macro_list);
+	}
+}
+
 static Eina_Bool on_auto_close_timer(void *data) {
 	(void)data;
 	elm_exit();
@@ -2536,7 +2554,8 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 		elm_object_focus_set(app.search_entry, EINA_TRUE);
 
 	/* Create Wayland HiDPI fractional scaler, shortcut inhibitor, and key handler */
-	app.hidpi = tk_hidpi_create(app.win, 1040, 720);
+	app.hidpi = tk_hidpi_create(app.win, 1040, 720,
+	                            on_hidpi_scale_changed, &app);
 	app.inhibitor =
 		tk_inhibit_create(app.win, on_inhibit_state_changed, &app);
 

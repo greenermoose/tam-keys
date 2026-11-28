@@ -34,6 +34,8 @@ struct tk_hidpi {
 	struct wp_fractional_scale_manager_v1 *fsm;
 	struct wp_fractional_scale_v1 *fscale;
 	Ecore_Event_Filter *event_filter;
+	tk_hidpi_scale_cb scale_cb;
+	void *scale_cb_data;
 	double scale;
 	int logical_w;
 	int logical_h;
@@ -101,6 +103,9 @@ static void sync_viewport_and_geometry(tk_hidpi_t *h) {
 			ecore_wl2_window_geometry_set(h->ewin,
 			                              h->log_gx, h->log_gy,
 			                              h->log_gw, h->log_gh);
+			ecore_wl2_window_opaque_region_set(h->ewin,
+			                                   h->log_gx, h->log_gy,
+			                                   h->log_gw, h->log_gh);
 			h->has_log_geom = true;
 		}
 	}
@@ -122,6 +127,8 @@ static void apply_scale(tk_hidpi_t *h, double new_scale) {
 	int phys_h = (int)lround((double)h->logical_h * new_scale);
 	evas_object_resize(h->elm_win, phys_w, phys_h);
 	sync_viewport_and_geometry(h);
+	if (h->scale_cb)
+		h->scale_cb(h->scale_cb_data, new_scale);
 	if (h->wl_disp)
 		wl_display_flush(h->wl_disp);
 }
@@ -216,7 +223,8 @@ static void on_render_pre(void *data, Evas *e, void *event_info) {
 	sync_viewport_and_geometry((tk_hidpi_t *)data);
 }
 
-tk_hidpi_t *tk_hidpi_create(Evas_Object *elm_win, int logical_w, int logical_h) {
+tk_hidpi_t *tk_hidpi_create(Evas_Object *elm_win, int logical_w, int logical_h,
+                            tk_hidpi_scale_cb cb, void *cb_data) {
 	if (!elm_win)
 		return NULL;
 
@@ -240,6 +248,8 @@ tk_hidpi_t *tk_hidpi_create(Evas_Object *elm_win, int logical_w, int logical_h) 
 	h->ewin = ewin;
 	h->wl_disp = wl_disp;
 	h->wl_surf = wl_surf;
+	h->scale_cb = cb;
+	h->scale_cb_data = cb_data;
 	h->scale = 1.0;
 	h->logical_w = logical_w > 0 ? logical_w : 1040;
 	h->logical_h = logical_h > 0 ? logical_h : 720;
