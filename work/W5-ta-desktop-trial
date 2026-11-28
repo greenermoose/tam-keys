@@ -10,6 +10,7 @@ GUIDANCE
   Fred: "Do the next work slice for tam-keys"
   Fred: "Implement the plan."
   Fred: "Fix the bug."
+  Fred: "Scrolling the availability table creates problems."
 
 DONE
 
@@ -22,6 +23,8 @@ DONE
   - Fred found that both Shortcut panes stopped above the window bottom.
     Enabled expansion of the outer column and refreshed the trial binary.
     The new offscreen check failed before the fix and passed after it.
+  - Rebuilt with tam-atom 0.3.3 after labels drew outside the Availability
+    table. The toolkit clipping regression and Ta tests passed.
 
 FAILED
 

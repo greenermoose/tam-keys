@@ -8,9 +8,9 @@ Updated: 2026-11-28, with W5
 STATE
 
   Version 0.2.0 on dev. Plain make builds the full EFL app. The Ta
-  preview for Fred's desktop trial is built against tam-atom 0.3.2.
-  B5's layout fix is in the trial. Core, macro workflow and headless
-  1x and 1.25x checks pass.
+  preview for Fred's desktop trial uses tam-atom 0.3.3, which clips
+  scrolled labels at the viewport edge. B5's layout fix is in the trial.
+  Core, macro workflow and headless 1x and 1.25x checks pass.
   The installed EFL 0.1.9 remains Fred's verified desktop build.
 
 NEXT
