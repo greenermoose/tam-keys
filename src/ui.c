@@ -147,6 +147,7 @@ static void rebuild_capture_view(tk_app_t *app);
 static void rebuild_macros_list(tk_app_t *app);
 static void rebuild_macro_right_pane(tk_app_t *app);
 static void update_section_visibility(tk_app_t *app);
+static void update_macro_error_label(tk_app_t *app);
 
 /* Markup-escape arbitrary plain text for Elm_Label */
 static char *markup_escape(const char *text) {
@@ -154,6 +155,33 @@ static char *markup_escape(const char *text) {
 		return strdup("");
 	char *esc = elm_entry_utf8_to_markup(text);
 	return esc ? esc : strdup("");
+}
+
+/*
+ * One-line preview of text: newlines become spaces and the copy stops at a
+ * UTF-8 character boundary, so a multi-byte character is never cut in half.
+ */
+static void utf8_preview(const char *text, char *out, size_t out_len) {
+	size_t oi = 0;
+	for (const unsigned char *p = (const unsigned char *)(text ? text : "");
+	     *p;) {
+		size_t n = *p < 0x80 ? 1 : (*p & 0xE0) == 0xC0 ? 2
+		         : (*p & 0xF0) == 0xE0 ? 3 : (*p & 0xF8) == 0xF0 ? 4 : 1;
+		if (oi + n >= out_len)
+			break;
+		for (size_t k = 0; k < n; k++) {
+			if (!p[k]) {
+				n = k;
+				break;
+			}
+			out[oi + k] = (char)((p[k] == '\n' || p[k] == '\r') ? ' ' : p[k]);
+		}
+		if (n == 0)
+			break;
+		oi += n;
+		p += n;
+	}
+	out[oi] = '\0';
 }
 
 static Evas_Object *make_pad_rect(Evas_Object *parent, int w, int h) {
@@ -357,9 +385,11 @@ static void rebuild_shortcuts_list(tk_app_t *app) {
 		if (sort_by_key) {
 			char label[TK_MAX_FIELD * 2];
 			snprintf(label, sizeof(label), "[%s]   %s", r->combo, r->does);
+			char *lesc = markup_escape(label);
 			it = elm_list_item_append(
-				app->shortcut_list, label, NULL, NULL,
+				app->shortcut_list, lesc, NULL, NULL,
 				on_shortcut_item_selected, (void *)(intptr_t)i);
+			free(lesc);
 		} else {
 			char *cesc = markup_escape(r->combo);
 			char cmk[256];
@@ -367,9 +397,11 @@ static void rebuild_shortcuts_list(tk_app_t *app) {
 			         "<color=" HEX_ACCENT "><b>%s</b></color>", cesc);
 			free(cesc);
 			Evas_Object *end_lbl = make_label(app->shortcut_list, cmk, false, 1.0);
+			char *desc = markup_escape(r->does);
 			it = elm_list_item_append(
-				app->shortcut_list, r->does, NULL, end_lbl,
+				app->shortcut_list, desc, NULL, end_lbl,
 				on_shortcut_item_selected, (void *)(intptr_t)i);
+			free(desc);
 		}
 		if ((ssize_t)i == app->selected_idx)
 			sel_it = it;
@@ -662,7 +694,9 @@ static void rebuild_capture_view(tk_app_t *app) {
 		app->cap_status_lbl,
 		active
 			? "<color=" HEX_ACCENT "><b>● Capture Active — Safe to test</b></color>"
-			: "<color=" HEX_DANGER "><b>● Waiting for compositor capture</b></color>");
+		: tk_inhibit_available(app->inhibitor)
+			? "<color=" HEX_DANGER "><b>● Waiting for compositor capture — shortcuts still run</b></color>"
+			: "<color=" HEX_DANGER "><b>● This compositor cannot capture shortcuts — they will run</b></color>");
 
 	elm_object_text_set(
 		app->cap_back_btn,
@@ -821,6 +855,20 @@ static void finish_capture(tk_app_t *app) {
 	update_section_visibility(app);
 }
 
+/*
+ * Open or close the macro editor. Always forget a key recorded for the
+ * previous editor session: a stale recorded key would otherwise prefill the
+ * next edit and move that macro onto another macro's key when saved.
+ * Returns true when the mode changed.
+ */
+static bool set_macro_editor_mode(tk_app_t *app, const char *mode) {
+	bool changed = strcmp(app->macro_editor_mode, mode) != 0;
+	snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "%s", mode);
+	app->macro_edit_key[0] = '\0';
+	app->macro_validation_error[0] = '\0';
+	return changed;
+}
+
 /* ---- Macros UI callbacks ---- */
 
 static void on_macro_item_selected(void *data, Evas_Object *obj,
@@ -832,7 +880,7 @@ static void on_macro_item_selected(void *data, Evas_Object *obj,
 	ssize_t idx = (ssize_t)(intptr_t)data;
 	if (idx >= 0 && (size_t)idx < app->nfiltered_macros) {
 		app->selected_macro_idx = idx;
-		snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "none");
+		set_macro_editor_mode(app, "none");
 		app->show_delete_confirm = false;
 		rebuild_macro_right_pane(app);
 	}
@@ -847,21 +895,18 @@ static void rebuild_macros_list(tk_app_t *app) {
 	for (size_t i = 0; i < app->nfiltered_macros; i++) {
 		const tk_macro_t *m = &app->filtered_macros[i];
 		char preview[128];
-		size_t pi = 0;
-		for (size_t c = 0; m->text && m->text[c] && pi + 1 < sizeof(preview); c++) {
-			char ch = m->text[c];
-			preview[pi++] = (ch == '\n' || ch == '\r') ? ' ' : ch;
-		}
-		preview[pi] = '\0';
+		utf8_preview(m->text, preview, sizeof(preview));
 
 		char label[TK_MAX_FIELD * 2];
 		snprintf(label, sizeof(label), "[Meta + Alt + %s]  %s — %s",
 		         m->key,
 		         m->description[0] ? m->description : m->key,
 		         preview);
+		char *lesc = markup_escape(label);
 		Elm_Object_Item *it = elm_list_item_append(
-			app->macro_list, label, NULL, NULL,
+			app->macro_list, lesc, NULL, NULL,
 			on_macro_item_selected, (void *)(intptr_t)i);
+		free(lesc);
 		if ((ssize_t)i == app->selected_macro_idx)
 			sel_it = it;
 	}
@@ -874,6 +919,11 @@ static void rebuild_macros_list(tk_app_t *app) {
 	         app->nmacros, app->nmacros == 1 ? "macro" : "macros");
 	elm_object_text_set(app->macro_count_lbl, cbuf);
 
+	update_macro_error_label(app);
+	rebuild_macro_right_pane(app);
+}
+
+static void update_macro_error_label(tk_app_t *app) {
 	if (app->macro_save_error[0] != '\0') {
 		char *eesc = markup_escape(app->macro_save_error);
 		char emk[TK_MAX_FIELD + 64];
@@ -892,8 +942,6 @@ static void rebuild_macros_list(tk_app_t *app) {
 		}
 		evas_object_hide(app->macro_err_lbl);
 	}
-
-	rebuild_macro_right_pane(app);
 }
 
 static void on_macro_edit_clicked(void *data, Evas_Object *obj, void *ev) {
@@ -903,8 +951,7 @@ static void on_macro_edit_clicked(void *data, Evas_Object *obj, void *ev) {
 	if (app->selected_macro_idx < 0 ||
 	    (size_t)app->selected_macro_idx >= app->nfiltered_macros)
 		return;
-	snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "edit");
-	app->macro_validation_error[0] = '\0';
+	set_macro_editor_mode(app, "edit");
 	app->macro_save_error[0] = '\0';
 	rebuild_macro_right_pane(app);
 }
@@ -964,6 +1011,8 @@ static void on_macro_delete_confirm_clicked(void *data, Evas_Object *obj, void *
 	const char *del_key = app->filtered_macros[app->selected_macro_idx].key;
 
 	tk_macro_t *updated = calloc(app->nmacros + 1, sizeof(*updated));
+	if (!updated)
+		return;
 	size_t nup = 0;
 	for (size_t i = 0; i < app->nmacros; i++) {
 		if (strcmp(app->macros[i].key, del_key) != 0)
@@ -994,8 +1043,7 @@ static void on_macro_editor_cancel_clicked(void *data, Evas_Object *obj, void *e
 	(void)obj;
 	(void)ev;
 	tk_app_t *app = data;
-	snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "none");
-	app->macro_validation_error[0] = '\0';
+	set_macro_editor_mode(app, "none");
 	rebuild_macro_right_pane(app);
 }
 
@@ -1097,6 +1145,12 @@ static void on_macro_save_clicked(void *data, Evas_Object *obj, void *ev) {
 	}
 
 	tk_macro_t *updated = calloc(app->nmacros + 2, sizeof(*updated));
+	if (!updated) {
+		free(kplain);
+		free(dplain);
+		free(tplain);
+		return;
+	}
 	size_t nup = 0;
 	for (size_t i = 0; i < app->nmacros; i++) {
 		if (strcmp(app->macros[i].key, canon_key) != 0 &&
@@ -1117,14 +1171,13 @@ static void on_macro_save_clicked(void *data, Evas_Object *obj, void *ev) {
 		while (dl > 0 && isspace((unsigned char)new_item.description[dl - 1]))
 			new_item.description[--dl] = '\0';
 	}
-	new_item.text = tplain ? tplain : strdup("");
+	new_item.text = tplain ? tplain : (char *)"";
 	updated[nup++] = new_item;
 
 	char save_err[TK_MAX_FIELD] = "";
 	if (tk_backend_save_macros(updated, nup, app->macro_expected_json,
 	                           save_err, sizeof(save_err))) {
-		snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "none");
-		app->macro_validation_error[0] = '\0';
+		set_macro_editor_mode(app, "none");
 		app->macro_save_error[0] = '\0';
 		reload_all_data(app);
 		for (size_t i = 0; i < app->nfiltered_macros; i++) {
@@ -1135,9 +1188,10 @@ static void on_macro_save_clicked(void *data, Evas_Object *obj, void *ev) {
 		}
 		rebuild_macros_list(app);
 	} else {
+		/* Keep the editor and what was typed; show why the save failed. */
 		snprintf(app->macro_save_error, sizeof(app->macro_save_error),
 		         "%s", save_err);
-		rebuild_macros_list(app);
+		update_macro_error_label(app);
 	}
 
 	free(updated);
@@ -1378,11 +1432,13 @@ static void rebuild_macro_right_pane(tk_app_t *app) {
 		Evas_Object *dinner = NULL;
 		Evas_Object *dcard = make_card(app->macro_right_box, COL_DANGER_BG,
 		                               10, 8, &dinner);
-		char ask_mk[512];
+		char *kesc = markup_escape(m->key);
+		char ask_mk[1024];
 		snprintf(ask_mk, sizeof(ask_mk),
 		         "<color=" HEX_FG "><b>Delete macro on Meta + Alt + %s?</b></color>\n"
 		         "<color=" HEX_MUTED ">This will remove the text shortcut and its keybinding.</color>",
-		         m->key);
+		         kesc);
+		free(kesc);
 		elm_box_pack_end(dinner, make_label(dinner, ask_mk, true, 0.0));
 
 		Evas_Object *drow = elm_box_add(dinner);
@@ -1460,7 +1516,7 @@ static void update_section_visibility(tk_app_t *app) {
 
 static void handle_escape_step(tk_app_t *app) {
 	if (strcmp(app->macro_editor_mode, "none") != 0) {
-		snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "none");
+		set_macro_editor_mode(app, "none");
 		rebuild_macro_right_pane(app);
 		return;
 	}
@@ -1595,8 +1651,6 @@ static Eina_Bool handle_key_down(tk_app_t *app, Evas_Event_Key_Down *ev) {
 				return EINA_TRUE;
 			snprintf(app->pending_macro_key, sizeof(app->pending_macro_key),
 			         "%s", mkey);
-			snprintf(app->macro_edit_key, sizeof(app->macro_edit_key),
-			         "%s", mkey);
 			snprintf(app->captured_keyname, sizeof(app->captured_keyname),
 			         "%s", ev->key);
 			snprintf(app->capture_result, sizeof(app->capture_result),
@@ -1651,7 +1705,8 @@ static Eina_Bool handle_key_down(tk_app_t *app, Evas_Event_Key_Down *ev) {
 	}
 	if (ctrl && strcmp(ev->key, "2") == 0) {
 		snprintf(app->current_section, sizeof(app->current_section), "macros");
-		snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "none");
+		if (set_macro_editor_mode(app, "none"))
+			rebuild_macro_right_pane(app);
 		update_section_visibility(app);
 		elm_object_focus_set(app->macro_search_entry, EINA_TRUE);
 		return EINA_TRUE;
@@ -1696,8 +1751,7 @@ static Eina_Bool handle_key_down(tk_app_t *app, Evas_Event_Key_Down *ev) {
 	}
 	if (ctrl && (strcmp(ev->key, "n") == 0 || strcmp(ev->key, "N") == 0) &&
 	    strcmp(app->current_section, "macros") == 0) {
-		snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "add");
-		app->macro_edit_key[0] = '\0';
+		set_macro_editor_mode(app, "add");
 		rebuild_macro_right_pane(app);
 		return EINA_TRUE;
 	}
@@ -1712,18 +1766,23 @@ static Eina_Bool handle_key_up(tk_app_t *app, Evas_Event_Key_Up *ev) {
 	if (strcmp(ev->key, app->captured_keyname) != 0)
 		return EINA_FALSE;
 
-	char recorded[TK_MAX_KEY];
-	snprintf(recorded, sizeof(recorded), "%s", app->pending_macro_key);
+	snprintf(app->macro_edit_key, sizeof(app->macro_edit_key), "%s",
+	         app->pending_macro_key);
 	app->macro_capturing = false;
 	app->capturing = false;
 	tk_inhibit_set(app->inhibitor, false);
 	update_section_visibility(app);
-	rebuild_macro_right_pane(app);
+	/*
+	 * The editor widgets stay alive behind the capture view; fill in only the
+	 * key so the description and text already typed are kept.
+	 */
 	if (app->macro_key_entry) {
-		char *kesc = markup_escape(recorded);
+		char *kesc = markup_escape(app->macro_edit_key);
 		elm_entry_entry_set(app->macro_key_entry, kesc);
 		free(kesc);
 		update_macro_avail_badge(app);
+	} else {
+		rebuild_macro_right_pane(app);
 	}
 	return EINA_TRUE;
 }
@@ -1785,7 +1844,8 @@ static void on_tab_macros_clicked(void *data, Evas_Object *obj, void *ev) {
 	(void)ev;
 	tk_app_t *app = data;
 	snprintf(app->current_section, sizeof(app->current_section), "macros");
-	snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "none");
+	if (set_macro_editor_mode(app, "none"))
+		rebuild_macro_right_pane(app);
 	update_section_visibility(app);
 }
 
@@ -1892,9 +1952,7 @@ static void on_macro_add_clicked(void *data, Evas_Object *obj, void *ev) {
 	(void)obj;
 	(void)ev;
 	tk_app_t *app = data;
-	snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "add");
-	app->macro_edit_key[0] = '\0';
-	app->macro_validation_error[0] = '\0';
+	set_macro_editor_mode(app, "add");
 	rebuild_macro_right_pane(app);
 }
 
@@ -1903,24 +1961,6 @@ static void on_inhibit_state_changed(void *data, bool active) {
 	tk_app_t *app = data;
 	if (app->capturing)
 		rebuild_capture_view(app);
-}
-
-static void on_hidpi_scale_changed(void *data, double scale) {
-	(void)scale;
-	tk_app_t *app = data;
-	edje_color_class_apply();
-	if (app->shortcut_list) {
-		elm_scroller_policy_set(app->shortcut_list,
-		                        ELM_SCROLLER_POLICY_OFF,
-		                        ELM_SCROLLER_POLICY_ON);
-		elm_list_go(app->shortcut_list);
-	}
-	if (app->macro_list) {
-		elm_scroller_policy_set(app->macro_list,
-		                        ELM_SCROLLER_POLICY_OFF,
-		                        ELM_SCROLLER_POLICY_ON);
-		elm_list_go(app->macro_list);
-	}
 }
 
 static Eina_Bool on_auto_close_timer(void *data) {
@@ -1988,6 +2028,15 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	app.win = elm_win_add(NULL, "org.tamlinux.keys", ELM_WIN_BASIC);
 	elm_win_title_set(app.win, "Keyboard shortcuts — tam-keys");
 	elm_win_autodel_set(app.win, EINA_TRUE);
+	/*
+	 * No EFL client-side frame: tam-pane draws the border, the header row
+	 * carries the title and Close button, and the surface stays fully opaque.
+	 * A CSD frame adds transparent shadow margins that must be translated on
+	 * fractionally scaled outputs; any opaque-region error there shows stale
+	 * pixels on screen (and black in a frozen screenshot).
+	 */
+	elm_win_borderless_set(app.win, EINA_TRUE);
+	elm_win_alpha_set(app.win, EINA_FALSE);
 	evas_object_smart_callback_add(app.win, "delete,request", on_win_del, &app);
 
 	Evas_Object *bg = elm_bg_add(app.win);
@@ -2554,8 +2603,7 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 		elm_object_focus_set(app.search_entry, EINA_TRUE);
 
 	/* Create Wayland HiDPI fractional scaler, shortcut inhibitor, and key handler */
-	app.hidpi = tk_hidpi_create(app.win, 1040, 720,
-	                            on_hidpi_scale_changed, &app);
+	app.hidpi = tk_hidpi_create(app.win, 1040, 720);
 	app.inhibitor =
 		tk_inhibit_create(app.win, on_inhibit_state_changed, &app);
 

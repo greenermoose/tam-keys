@@ -1,0 +1,53 @@
+W2 REVIEW OF 0.1.1-0.1.8 AND FRACTIONAL-SCALE FIXES
+
+Date: 2026-11-28
+AI harness: Claude Code 2.1.332
+AI model: claude-opus-5-5
+Commits: the commit that adds this record
+Continues: W1
+
+GUIDANCE
+
+  Fred: "Review the work agy has been doing with tam-keys. See if there
+  is a better way to fix the bug we're having with the app not
+  appearing correctly on my MSI and Dell displays, but looking fine on
+  my hp. Do a thorough code review and correct any definicies you
+  discover. I'm seeing a scrollbar handle on my hp but not on the other
+  displays, which agy has not been able to fix. Also, when I try to
+  take a screen shot, the tam-keys window changes. Why is that
+  happening?"
+
+  Asked whether to drop the EFL title bar: "Remove it (Recommended)".
+  Asked what changes on Print: "The duplicated part of the window got
+  blacked out."
+
+DONE
+
+  - B1: reproduced headless (MSI/Dell are 1.25x, HP 1.0). ELM_SCALE=1.25
+    from the start shows the thumb, so the runtime rescale is the cause.
+    refresh_scrollbars() toggles scroller policies through OFF.
+  - B2: window borderless and opaque; src/hidpi.c rewritten around it
+    (geometry, opaque and input regions logical; private-queue binding;
+    destination sent on change only; only our pointer events scaled).
+  - B3: clipboard copy via stdin and a /bin/sh redirect wrapper.
+  - B4: set_macro_editor_mode(); Record key and failed saves keep edits.
+  - Capture status reflects tam-pane's active/inactive events only.
+  - src/json.c replaces three parser copies; \u and surrogates -> UTF-8.
+  - List labels and the delete prompt markup-escaped; UTF-8-safe preview.
+  - make sanitize honours B=. New tests: test_json, clipboard test in
+    test_backend, tests/test_hidpi_headless.sh (+ tests/ppm_vrun.c).
+    The HiDPI test fails all four of its checks on 0.1.8 and passes on
+    0.1.9. make test and make sanitize pass.
+
+FAILED
+
+  - Generic widget walk with evas_object_smart_members_get() finds
+    nothing under Elementary windows; efl_children_iterator_new() works.
+  - elm_interface_scrollable_reset_signals() does not restore the bar.
+  - B2 not reproduced headless (black background hides stale pixels);
+    the cause in the bug record is inferred.
+
+HANDOFF
+
+  - Fred tries 0.1.9 on the MSI and Dell; mark B1-B4 Verified or reopen.
+  - Then PH02 as WHATNOW lists.

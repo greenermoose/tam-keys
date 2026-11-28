@@ -34,3 +34,5 @@ IN THIS REPOSITORY
   dependencies.md      libraries used by tam-keys and their roles
   ipc-and-capture.md   tam-pane IPC socket client and Wayland shortcut
                        inhibitor protocol flow
+  hidpi.md             fractional-scale rendering of the EFL window on
+                       1.25x outputs, and why the window is borderless

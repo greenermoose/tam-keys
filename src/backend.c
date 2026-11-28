@@ -259,11 +259,30 @@ bool tk_backend_save_macros(const tk_macro_t *macros, size_t nmacros,
 	return true;
 }
 
+/*
+ * wl-copy forks a child that serves the clipboard until something else is
+ * copied. Run with tam_exec's pipes, that child kept stdout open, so
+ * tam_exec waited out its whole deadline and then killed the process group,
+ * clipboard server included: the UI froze and nothing was copied. Send the
+ * text on stdin and point wl-copy's output at /dev/null so the call returns
+ * as soon as the parent wl-copy exits. The text never reaches the shell.
+ */
 bool tk_backend_copy_clipboard(const char *text) {
 	if (!text)
 		return false;
-	const char *const argv[] = { "wl-copy", "--", text, NULL };
-	tam_exec_result_t res = tam_exec(argv, 3000);
+	const char *bin = getenv("TAMLINUX_WL_COPY_BIN");
+	if (!bin || !*bin)
+		bin = "wl-copy";
+	const char *const argv[] = {
+		"/bin/sh", "-c", "exec \"$0\" >/dev/null 2>&1", bin, NULL
+	};
+	tam_exec_opts_t opts = {
+		.timeout_ms = 3000,
+		.input = text,
+		.input_len = strlen(text),
+		.max_output = 4096,
+	};
+	tam_exec_result_t res = tam_exec_opts(argv, &opts);
 	bool ok = (res.exit_code == 0);
 	tam_exec_result_free(&res);
 	return ok;

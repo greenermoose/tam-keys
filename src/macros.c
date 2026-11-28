@@ -5,6 +5,7 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
+#include "json.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -217,111 +218,11 @@ bool tk_macro_conflict(const tk_row_t *rows, size_t nrows,
 	return found;
 }
 
-static const char *skip_ws(const char *p) {
-	while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'))
-		p++;
-	return p;
-}
-
-static const char *parse_str_alloc(const char *p, char **out, size_t max_len) {
-	if (out)
-		*out = NULL;
-	if (*p != '"')
-		return NULL;
-	p++;
-	tam_str_t s = tam_str_new("");
-	if (!s)
-		return NULL;
-	while (*p && *p != '"') {
-		char c = *p;
-		if (c == '\\') {
-			p++;
-			if (!*p) {
-				tam_str_free(s);
-				return NULL;
-			}
-			c = *p;
-			if (c == 'n')
-				c = '\n';
-			else if (c == 'r')
-				c = '\r';
-			else if (c == 't')
-				c = '\t';
-			else if (c == 'u' && isxdigit((unsigned char)p[1]) &&
-			         isxdigit((unsigned char)p[2]) &&
-			         isxdigit((unsigned char)p[3]) &&
-			         isxdigit((unsigned char)p[4])) {
-				char hex[5] = { p[1], p[2], p[3], p[4], '\0' };
-				unsigned int cp = (unsigned int)strtoul(hex, NULL, 16);
-				p += 4;
-				if (cp > 0 && cp < 0x80)
-					c = (char)cp;
-				else
-					c = '?';
-			}
-		}
-		if (tam_str_len(s) < max_len) {
-			tam_str_t next = tam_str_cat_len(s, &c, 1);
-			if (!next) {
-				tam_str_free(s);
-				return NULL;
-			}
-			s = next;
-		}
-		p++;
-	}
-	if (*p != '"') {
-		tam_str_free(s);
-		return NULL;
-	}
-	if (out)
-		*out = strdup(s);
-	tam_str_free(s);
-	return p + 1;
-}
-
-static const char *skip_val(const char *p);
-
-static const char *skip_comp(const char *p, char open_ch, char close_ch) {
-	p++;
-	int depth = 1;
-	while (*p && depth > 0) {
-		if (*p == '"') {
-			p = parse_str_alloc(p, NULL, 0);
-			if (!p)
-				return NULL;
-		} else if (*p == open_ch) {
-			depth++;
-			p++;
-		} else if (*p == close_ch) {
-			depth--;
-			p++;
-		} else {
-			p++;
-		}
-	}
-	return depth == 0 ? p : NULL;
-}
-
-static const char *skip_val(const char *p) {
-	p = skip_ws(p);
-	if (*p == '"')
-		return parse_str_alloc(p, NULL, 0);
-	if (*p == '{')
-		return skip_comp(p, '{', '}');
-	if (*p == '[')
-		return skip_comp(p, '[', ']');
-	while (*p && *p != ',' && *p != '}' && *p != ']' &&
-	       *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r')
-		p++;
-	return p;
-}
-
 size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 	*out_macros = NULL;
 	if (!json_text || !*json_text)
 		return 0;
-	const char *p = skip_ws(json_text);
+	const char *p = tk_json_skip_ws(json_text);
 	if (*p != '[')
 		return 0;
 	p++;
@@ -332,7 +233,7 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 	size_t count = 0;
 
 	while (*p && count < TK_MAX_BINDS) {
-		p = skip_ws(p);
+		p = tk_json_skip_ws(p);
 		if (*p == ']') {
 			p++;
 			break;
@@ -342,12 +243,12 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 			continue;
 		}
 		if (*p != '{') {
-			const char *next = skip_val(p);
+			const char *next = tk_json_skip_value(p);
 			if (!next || next == p) {
 				tk_macros_free(list, count);
 				return 0;
 			}
-			p = skip_ws(next);
+			p = tk_json_skip_ws(next);
 			if (*p != ',' && *p != ']') {
 				tk_macros_free(list, count);
 				return 0;
@@ -361,7 +262,7 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 		char *raw_text = NULL;
 
 		while (*p) {
-			p = skip_ws(p);
+			p = tk_json_skip_ws(p);
 			if (*p == '}') {
 				p++;
 				break;
@@ -371,7 +272,7 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 				continue;
 			}
 			char *kname = NULL;
-			p = parse_str_alloc(p, &kname, 64);
+			p = tk_json_parse_str_alloc(p, &kname, 64);
 			if (!p || !kname) {
 				free(kname);
 				free(raw_key);
@@ -380,7 +281,7 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 				tk_macros_free(list, count);
 				return 0;
 			}
-			p = skip_ws(p);
+			p = tk_json_skip_ws(p);
 			if (*p != ':') {
 				free(kname);
 				free(raw_key);
@@ -389,19 +290,19 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 				tk_macros_free(list, count);
 				return 0;
 			}
-			p = skip_ws(p + 1);
+			p = tk_json_skip_ws(p + 1);
 
 			if (strcmp(kname, "key") == 0 && *p == '"') {
 				free(raw_key);
-				p = parse_str_alloc(p, &raw_key, TK_MAX_KEY);
+				p = tk_json_parse_str_alloc(p, &raw_key, TK_MAX_KEY);
 			} else if (strcmp(kname, "description") == 0 && *p == '"') {
 				free(raw_desc);
-				p = parse_str_alloc(p, &raw_desc, TK_MAX_FIELD);
+				p = tk_json_parse_str_alloc(p, &raw_desc, TK_MAX_FIELD);
 			} else if (strcmp(kname, "text") == 0 && *p == '"') {
 				free(raw_text);
-				p = parse_str_alloc(p, &raw_text, TK_MAX_MACRO_TEXT);
+				p = tk_json_parse_str_alloc(p, &raw_text, TK_MAX_MACRO_TEXT);
 			} else {
-				p = skip_val(p);
+				p = tk_json_skip_value(p);
 			}
 			free(kname);
 			if (!p) {

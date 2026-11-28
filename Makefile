@@ -42,7 +42,7 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 UI_CFLAGS := $(shell $(PKG_CONFIG) --cflags $(UI_PKGS))
 UI_LIBS := $(shell $(PKG_CONFIG) --libs $(UI_PKGS))
 
-CORE_SRCS = src/model.c src/catalog.c src/macros.c src/backend.c
+CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 
 PROTO_H = $(B)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h
@@ -59,8 +59,9 @@ FS_O = $(B)/fractional-scale-v1-client-protocol.o
 
 UI_OBJS = $(B)/main.o $(B)/ui.o $(B)/inhibit.o $(B)/hidpi.o $(PROTO_O) $(VP_O) $(FS_O)
 
-TEST_BINS = $(B)/tests/test_model $(B)/tests/test_catalog \
-	$(B)/tests/test_macros $(B)/tests/test_backend
+TEST_NAMES = test_json test_model test_catalog test_macros test_backend
+TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
+PPM_RUN = $(B)/tests/ppm_vrun
 
 .PHONY: all test sanitize install uninstall clean
 
@@ -113,23 +114,25 @@ $(B)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(LIBTAM)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(LIBTAM) $(UI_LIBS) -lm
 
+$(PPM_RUN): tests/ppm_vrun.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
+
 $(B)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM)
 
-test: $(B)/tam-keys $(TEST_BINS)
+test: $(B)/tam-keys $(TEST_BINS) $(PPM_RUN)
 	@for t in $(TEST_BINS); do echo "Running $$t..."; "$$t" || exit 1; done
 	@sh tests/test_tam_pane_headless.sh "$(B)/tam-keys"
+	@sh tests/test_hidpi_headless.sh "$(B)/tam-keys" "$(PPM_RUN)"
 
+SAN = $(B)/sanitize
 sanitize:
-	$(MAKE) B=build/sanitize CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
+	$(MAKE) B=$(SAN) CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
 		LDFLAGS="-fsanitize=address,undefined" \
-		build/sanitize/tests/test_model \
-		build/sanitize/tests/test_catalog \
-		build/sanitize/tests/test_macros \
-		build/sanitize/tests/test_backend
-	@for t in build/sanitize/tests/test_model build/sanitize/tests/test_catalog \
-		build/sanitize/tests/test_macros build/sanitize/tests/test_backend; do \
+		$(addprefix $(SAN)/tests/,$(TEST_NAMES))
+	@for t in $(addprefix $(SAN)/tests/,$(TEST_NAMES)); do \
 		echo "Running $$t..."; "$$t" || exit 1; \
 	done
 

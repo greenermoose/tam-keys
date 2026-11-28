@@ -5,6 +5,7 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
+#include "json.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -754,82 +755,6 @@ size_t tk_parse_hypr_binds(const char *text, tk_bind_t **out_binds) {
 }
 
 /* Lightweight JSON helpers for JSON bind arrays */
-static const char *json_skip_ws(const char *p) {
-	while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'))
-		p++;
-	return p;
-}
-
-static const char *json_parse_str(const char *p, char *out, size_t out_len) {
-	if (*p != '"')
-		return NULL;
-	p++;
-	size_t oi = 0;
-	while (*p && *p != '"') {
-		if (*p == '\\') {
-			p++;
-			if (!*p)
-				return NULL;
-			char c = *p;
-			if (c == 'n')
-				c = '\n';
-			else if (c == 'r')
-				c = '\r';
-			else if (c == 't')
-				c = '\t';
-			if (out && oi + 1 < out_len && oi < TK_MAX_FIELD)
-				out[oi++] = c;
-			p++;
-		} else {
-			if (out && oi + 1 < out_len && oi < TK_MAX_FIELD)
-				out[oi++] = *p;
-			p++;
-		}
-	}
-	if (*p != '"')
-		return NULL;
-	if (out && out_len > 0)
-		out[oi] = '\0';
-	return p + 1;
-}
-
-static const char *json_skip_value(const char *p);
-
-static const char *json_skip_compound(const char *p, char open_ch, char close_ch) {
-	p++;
-	int depth = 1;
-	while (*p && depth > 0) {
-		if (*p == '"') {
-			p = json_parse_str(p, NULL, 0);
-			if (!p)
-				return NULL;
-		} else if (*p == open_ch) {
-			depth++;
-			p++;
-		} else if (*p == close_ch) {
-			depth--;
-			p++;
-		} else {
-			p++;
-		}
-	}
-	return depth == 0 ? p : NULL;
-}
-
-static const char *json_skip_value(const char *p) {
-	p = json_skip_ws(p);
-	if (*p == '"')
-		return json_parse_str(p, NULL, 0);
-	if (*p == '{')
-		return json_skip_compound(p, '{', '}');
-	if (*p == '[')
-		return json_skip_compound(p, '[', ']');
-	while (*p && *p != ',' && *p != '}' && *p != ']' &&
-	       *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r')
-		p++;
-	return p;
-}
-
 size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 	*out_binds = NULL;
 	if (!text || !*text)
@@ -838,7 +763,7 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 	if (slen == 0 || slen > TK_MAX_TEXT)
 		return 0;
 
-	const char *p = json_skip_ws(text);
+	const char *p = tk_json_skip_ws(text);
 	if (*p != '[')
 		return 0;
 	p++;
@@ -849,7 +774,7 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 	size_t count = 0;
 
 	while (*p && count < TK_MAX_BINDS) {
-		p = json_skip_ws(p);
+		p = tk_json_skip_ws(p);
 		if (*p == ']') {
 			p++;
 			break;
@@ -860,12 +785,12 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 		}
 		if (*p != '{') {
 			/* Skip non-object array element */
-			const char *next = json_skip_value(p);
+			const char *next = tk_json_skip_value(p);
 			if (!next || next == p) {
 				free(list);
 				return 0;
 			}
-			p = json_skip_ws(next);
+			p = tk_json_skip_ws(next);
 			if (*p != ',' && *p != ']') {
 				free(list);
 				return 0;
@@ -881,7 +806,7 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 		char arg[TK_MAX_FIELD] = "";
 
 		while (*p) {
-			p = json_skip_ws(p);
+			p = tk_json_skip_ws(p);
 			if (*p == '}') {
 				p++;
 				break;
@@ -891,22 +816,22 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 				continue;
 			}
 			char kname[64] = "";
-			p = json_parse_str(p, kname, sizeof(kname));
+			p = tk_json_parse_str(p, kname, sizeof(kname));
 			if (!p) {
 				free(list);
 				return 0;
 			}
-			p = json_skip_ws(p);
+			p = tk_json_skip_ws(p);
 			if (*p != ':') {
 				free(list);
 				return 0;
 			}
-			p = json_skip_ws(p + 1);
+			p = tk_json_skip_ws(p + 1);
 
 			if (strcmp(kname, "modmask") == 0) {
 				if (*p == '"') {
 					char nbuf[32] = "";
-					p = json_parse_str(p, nbuf, sizeof(nbuf));
+					p = tk_json_parse_str(p, nbuf, sizeof(nbuf));
 					if (!p) {
 						free(list);
 						return 0;
@@ -919,30 +844,30 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 						modmask = (uint32_t)val;
 						p = end;
 					} else {
-						p = json_skip_value(p);
+						p = tk_json_skip_value(p);
 					}
 				}
 			} else if (strcmp(kname, "key") == 0 && *p == '"') {
-				p = json_parse_str(p, key, sizeof(key));
+				p = tk_json_parse_str(p, key, sizeof(key));
 			} else if (strcmp(kname, "keycode") == 0) {
 				if (*p == '"') {
-					p = json_parse_str(p, keycode, sizeof(keycode));
+					p = tk_json_parse_str(p, keycode, sizeof(keycode));
 				} else if (isdigit((unsigned char)*p)) {
 					char *end = NULL;
 					long kc = strtol(p, &end, 10);
 					snprintf(keycode, sizeof(keycode), "%ld", kc);
 					p = end;
 				} else {
-					p = json_skip_value(p);
+					p = tk_json_skip_value(p);
 				}
 			} else if (strcmp(kname, "description") == 0 && *p == '"') {
-				p = json_parse_str(p, desc, sizeof(desc));
+				p = tk_json_parse_str(p, desc, sizeof(desc));
 			} else if (strcmp(kname, "dispatcher") == 0 && *p == '"') {
-				p = json_parse_str(p, disp, sizeof(disp));
+				p = tk_json_parse_str(p, disp, sizeof(disp));
 			} else if (strcmp(kname, "arg") == 0 && *p == '"') {
-				p = json_parse_str(p, arg, sizeof(arg));
+				p = tk_json_parse_str(p, arg, sizeof(arg));
 			} else {
-				p = json_skip_value(p);
+				p = tk_json_skip_value(p);
 			}
 			if (!p) {
 				free(list);

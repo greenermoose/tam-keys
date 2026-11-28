@@ -5,87 +5,12 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
+#include "json.h"
 #include "catalog_data.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-
-static const char *skip_ws(const char *p) {
-	while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'))
-		p++;
-	return p;
-}
-
-static const char *parse_str(const char *p, char *out, size_t out_len) {
-	if (*p != '"')
-		return NULL;
-	p++;
-	size_t oi = 0;
-	while (*p && *p != '"') {
-		if (*p == '\\') {
-			p++;
-			if (!*p)
-				return NULL;
-			char c = *p;
-			if (c == 'n')
-				c = '\n';
-			else if (c == 'r')
-				c = '\r';
-			else if (c == 't')
-				c = '\t';
-			if (out && oi + 1 < out_len && oi < TK_MAX_FIELD)
-				out[oi++] = c;
-			p++;
-		} else {
-			if (out && oi + 1 < out_len && oi < TK_MAX_FIELD)
-				out[oi++] = *p;
-			p++;
-		}
-	}
-	if (*p != '"')
-		return NULL;
-	if (out && out_len > 0)
-		out[oi] = '\0';
-	return p + 1;
-}
-
-static const char *skip_val(const char *p);
-
-static const char *skip_comp(const char *p, char open_ch, char close_ch) {
-	p++;
-	int depth = 1;
-	while (*p && depth > 0) {
-		if (*p == '"') {
-			p = parse_str(p, NULL, 0);
-			if (!p)
-				return NULL;
-		} else if (*p == open_ch) {
-			depth++;
-			p++;
-		} else if (*p == close_ch) {
-			depth--;
-			p++;
-		} else {
-			p++;
-		}
-	}
-	return depth == 0 ? p : NULL;
-}
-
-static const char *skip_val(const char *p) {
-	p = skip_ws(p);
-	if (*p == '"')
-		return parse_str(p, NULL, 0);
-	if (*p == '{')
-		return skip_comp(p, '{', '}');
-	if (*p == '[')
-		return skip_comp(p, '[', ']');
-	while (*p && *p != ',' && *p != '}' && *p != ']' &&
-	       *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r')
-		p++;
-	return p;
-}
 
 size_t tk_parse_custom_catalog(const char *json_text,
                                tk_custom_catalog_entry_t **out_entries) {
@@ -96,7 +21,7 @@ size_t tk_parse_custom_catalog(const char *json_text,
 	if (slen == 0 || slen > TK_MAX_TEXT)
 		return 0;
 
-	const char *p = skip_ws(json_text);
+	const char *p = tk_json_skip_ws(json_text);
 	if (*p != '[')
 		return 0;
 	p++;
@@ -107,7 +32,7 @@ size_t tk_parse_custom_catalog(const char *json_text,
 	size_t count = 0;
 
 	while (*p && count < TK_MAX_BINDS) {
-		p = skip_ws(p);
+		p = tk_json_skip_ws(p);
 		if (*p == ']') {
 			p++;
 			break;
@@ -117,12 +42,12 @@ size_t tk_parse_custom_catalog(const char *json_text,
 			continue;
 		}
 		if (*p != '{') {
-			const char *next = skip_val(p);
+			const char *next = tk_json_skip_value(p);
 			if (!next || next == p) {
 				free(list);
 				return 0;
 			}
-			p = skip_ws(next);
+			p = tk_json_skip_ws(next);
 			if (*p != ',' && *p != ']') {
 				free(list);
 				return 0;
@@ -138,7 +63,7 @@ size_t tk_parse_custom_catalog(const char *json_text,
 		     has_mnem = false;
 
 		while (*p) {
-			p = skip_ws(p);
+			p = tk_json_skip_ws(p);
 			if (*p == '}') {
 				p++;
 				break;
@@ -148,17 +73,17 @@ size_t tk_parse_custom_catalog(const char *json_text,
 				continue;
 			}
 			char kname[64] = "";
-			p = parse_str(p, kname, sizeof(kname));
+			p = tk_json_parse_str(p, kname, sizeof(kname));
 			if (!p) {
 				free(list);
 				return 0;
 			}
-			p = skip_ws(p);
+			p = tk_json_skip_ws(p);
 			if (*p != ':') {
 				free(list);
 				return 0;
 			}
-			p = skip_ws(p + 1);
+			p = tk_json_skip_ws(p + 1);
 
 			if (strcmp(kname, "mask") == 0 &&
 			    (isdigit((unsigned char)*p) || *p == '-')) {
@@ -169,28 +94,28 @@ size_t tk_parse_custom_catalog(const char *json_text,
 					has_mask = true;
 					p = end;
 				} else {
-					p = skip_val(p);
+					p = tk_json_skip_value(p);
 				}
 			} else if (strcmp(kname, "key") == 0 && *p == '"') {
-				p = parse_str(p, item.key, sizeof(item.key));
+				p = tk_json_parse_str(p, item.key, sizeof(item.key));
 				has_key = true;
 			} else if (strcmp(kname, "dispatcher") == 0 && *p == '"') {
-				p = parse_str(p, item.dispatcher, sizeof(item.dispatcher));
+				p = tk_json_parse_str(p, item.dispatcher, sizeof(item.dispatcher));
 				has_disp = true;
 			} else if (strcmp(kname, "arg") == 0 && *p == '"') {
-				p = parse_str(p, item.arg, sizeof(item.arg));
+				p = tk_json_parse_str(p, item.arg, sizeof(item.arg));
 				has_arg = true;
 			} else if (strcmp(kname, "action") == 0 && *p == '"') {
-				p = parse_str(p, item.action, sizeof(item.action));
+				p = tk_json_parse_str(p, item.action, sizeof(item.action));
 				has_act = true;
 			} else if (strcmp(kname, "why") == 0 && *p == '"') {
-				p = parse_str(p, item.why, sizeof(item.why));
+				p = tk_json_parse_str(p, item.why, sizeof(item.why));
 				has_why = true;
 			} else if (strcmp(kname, "mnemonic") == 0 && *p == '"') {
-				p = parse_str(p, item.mnemonic, sizeof(item.mnemonic));
+				p = tk_json_parse_str(p, item.mnemonic, sizeof(item.mnemonic));
 				has_mnem = true;
 			} else {
-				p = skip_val(p);
+				p = tk_json_skip_value(p);
 			}
 			if (!p) {
 				free(list);

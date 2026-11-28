@@ -3,7 +3,7 @@
 `tam-keys` is Tamlinux's graphical Keybinding Explorer and Text Macro
 Manager, written in C17 with EFL (Elementary) and `libtam`.
 
-- **Current version:** `0.1.8` (branch `dev`)
+- **Current version:** `0.1.9` (branch `dev`)
 - **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02–PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -46,6 +46,7 @@ Fred decided these on 2026-11-27:
 | **0.1.6** | Switch scrollbar styling to `edje_color_class_set()` + `edje_color_class_apply()` so the sage-gray/gold scrollbar color actually overrides `elm_list`'s default blue thumb | Done (2026-11-27) |
 | **0.1.7** | Fix HiDPI CSD shadow/viewport geometry on fractional-scaled monitors (`1.25×` Dell/MSI) by scaling actual Evas output buffer and `ecore_wl2` window geometry instead of clobbering the CSD shadow inset, and keep list scrollbars visible | Done (2026-11-27) |
 | **0.1.8** | Constrain `ecore_wl2_window_opaque_region_set` to logical CSD geometry (eliminating black/ghosted shadow strip on `1.25×` monitors) and re-apply scrollbar color/policy after HiDPI scale changes | Done (2026-11-27) |
+| **0.1.9** | Review fixes (W2): borderless opaque window so `tam-pane` frames it and 1.25× panels lose the duplicated/black strip (B2); list scrollbar restored after runtime rescale (B1); viewport destination sent only on change; Copy to Clipboard works without a 3 s freeze (B3); macro editor keeps edits and never reuses a stale recorded key (B4); honest Capture Mode status; shared JSON decoder with `\u` → UTF-8; markup-escaped list labels; headless 1.25× regression test | Waiting for Fred to try |
 
 ### Phase PH02: Physical keyboard board and chord composer view (0.2.x) — [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md)
 

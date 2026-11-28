@@ -84,5 +84,14 @@ IN THIS REPOSITORY
   catalog metadata join, search/filter/sort, availability table, Wayland
   shortcut-inhibited capture mode, and Meta + Alt text macro management.
 
-  Index: no bugs recorded yet. Add one line per bug: its file name and
-  title. Read the record for its status; the index does not repeat it.
+  Index: one line per bug, its file name and title. Read the record for
+  its status; the index does not repeat it.
+
+    B1-scrollbar-missing-on-scaled-outputs.md
+        List scrollbar missing on 1.25x outputs
+    B2-ghosted-strip-on-scaled-outputs.md
+        Duplicated strip on 1.25x outputs, black in screenshots
+    B3-clipboard-copy-freezes-and-fails.md
+        Copy to Clipboard freezes for 3 seconds and copies nothing
+    B4-macro-editor-loses-edits.md
+        Macro editor drops edits and can overwrite another macro
