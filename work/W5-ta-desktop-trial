@@ -1,0 +1,29 @@
+W5 TA DESKTOP TRIAL PREPARATION
+
+Date: 2026-11-28
+AI harness: Codex 0.172.0
+AI model: gpt-6.2-sol
+Continues: W4
+
+GUIDANCE
+
+  Fred: "Do the next work slice for tam-keys"
+  Fred: "Implement the plan."
+
+DONE
+
+  - Built the 0.2.0 preview against committed tam-atom 0.3.2.
+  - Core and macro workflow tests passed. Both sections mapped and closed
+    on isolated tam-pane at 1x and 1.25x.
+  - Verified launcher modes, temporary writer paths, cleanup on success and
+    failure, and removal after closing the preview.
+  - Added the launch commands and pinned build to the parity checklist.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Fred's desktop trial is ready. Use its results to guide parity fixes
+  or the default switch.

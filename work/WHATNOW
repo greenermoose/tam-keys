@@ -3,14 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W4
+Updated: 2026-11-28, with W5
 
 STATE
 
   Version 0.2.0 on dev. Plain make builds the full EFL app. The Ta
-  preview builds with make UI=Ta against tam-atom 0.3.1. Capture,
-  macro editing and recording, and keyboard scrolling are wired.
-  Headless checks cover both opening sections at 1x and 1.25x.
+  preview for Fred's desktop trial is built against tam-atom 0.3.2.
+  Its core, macro workflow and headless 1x and 1.25x checks pass.
   The installed EFL 0.1.9 remains Fred's verified desktop build.
 
 NEXT
@@ -21,8 +20,8 @@ NEXT
 
 WAITING FOR FRED
 
-  Try the Ta preview using the desktop parity checklist, including
-  capture, macro editing, clipboard transfer, and output scale.
+  Run sh ~/keys-try.sh on tam-pane and use the desktop parity checklist
+  in plans/P05-ta-parity.md. Report results before the default switch.
 
 WATCH OUT
 

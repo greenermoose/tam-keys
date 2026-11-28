@@ -1,10 +1,36 @@
 # P05 · tam-keys on tam-atom (Ta)
 
-**Status** 0.2.0 Ta workflows implemented. Fred’s desktop trial is pending.
+**Status** 0.2.0 Ta desktop trial prepared. Fred’s results are pending.
 
 Build with `make UI=Ta` and run `build/atom/tam-keys`. Plain `make` builds
 the EFL app. Each row uses EFL 0.1.9 as the baseline. Try the desktop
 checks at 1× and fractional scale before switching the default.
+
+## Desktop trial
+
+The trial build pairs tam-keys `c4b1de1` with tam-atom 0.3.2 (`ed2e947`).
+The pinned `tam-macro` writer comes from Tamlinux `5a7a2d6`.
+The trial binary at `build/ta-trial/atom/tam-keys` has SHA-256
+`2f9bc27cd3d74829b54010d77943ec5ae4f19951f649e3922df979696cd42bf9`.
+The core and macro workflow tests passed. Both sections mapped and closed
+on isolated tam-pane at 1× and 1.25×.
+
+1. In a terminal on the tam-pane desktop, run `sh ~/keys-try.sh`. Try
+   the Shortcuts rows below with live bindings. Wait for **Shortcut
+   inhibition active** before trying a bound key in capture.
+2. Switch to Text Macros and try the editor, recording, and deletion. Paste
+   the sample expansion into a second client and check both lines and accents.
+   Each launch has a fresh temporary macro file. Saves exercise the writer
+   with compositor reload disabled. Use `sh ~/keys-try.sh macros` to check
+   opening directly into that section.
+3. Run `sh ~/keys-try.sh empty` to check the empty views. Repeat at 1× and
+   1.25×. Move the preview between outputs and check fast scrolling, divider
+   drags, and resizing for stray rows or lines.
+4. Report pass, fail, or skipped for the desktop checks below. For a failure,
+   include the output, scale, and steps. After the last run, close the preview
+   and use `sh ~/keys-off.sh` to remove the build and launchers.
+
+## Parity checklist
 
 | EFL 0.1.9 feature | Ta preview evidence and remaining check |
 | --- | --- |
