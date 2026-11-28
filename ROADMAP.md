@@ -3,7 +3,7 @@
 `tam-keys` is Tamlinux's graphical Keybinding Explorer and Text Macro
 Manager, written in C17 with EFL (Elementary) and `libtam`.
 
-- **Current version:** `0.1.0` (branch `dev`)
+- **Current version:** `0.1.2` (branch `dev`)
 - **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02–PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -38,6 +38,8 @@ Fred decided these on 2026-11-27:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.1.0** | `tam-idol 1.5.0` repository, pure C17 model/catalog/macro engine, native `tam-pane` socket IPC + Hyprland fallback, EFL two-pane Shortcuts & Text Macros UI, Wayland shortcut inhibitor capture mode, unit/headless test suite, and `Meta + K` launch in `tam-pane` | Done (2026-11-27) |
+| **0.1.1** | Fix `Esc` closing across all focus states (`elm_object_event_callback_add` + `elm_entry` `aborted`), fix stacked view layout, card/window padding, left-aligned labels, scrollers, and native Wayland fractional-scale HiDPI rendering (`wp_fractional_scale_v1` + `wp_viewporter`) | Done (2026-11-27) |
+| **0.1.2** | Default to Wayland SHM (`ELM_ACCEL=none`) and `ELM_DISPLAY=wl` when `WAYLAND_DISPLAY` is set to eliminate unnecessary EGL/DRM and X11 probes | Done (2026-11-27) |
 
 ### Phase PH02: Physical keyboard board and chord composer view (0.2.x) — [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md)
 

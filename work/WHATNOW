@@ -7,8 +7,8 @@ Updated: 2026-11-27, with W1
 
 STATE
 
-  Version 0.1.0 on branch dev. Follows the tam-idol 1.5.0 standard.
-  Phase PH01 (P01-parity-foundation.md) is complete (W1):
+  Version 0.1.2 on branch dev. Follows the tam-idol 1.5.0 standard.
+  Phase PH01 (P01-parity-foundation.md) is complete (W1) with 0.1.1–0.1.2 polish:
   - Pure C17 model, 244-entry curated BindingCatalog + custom JSON
     metadata loader, and Meta+Alt text macro parser/validator.
   - Native tam-pane Unix socket IPC client (via libtam tam_sock) with
@@ -17,6 +17,10 @@ STATE
     Shortcuts & Text Macros tabs (Ctrl+1 / Ctrl+2), search, Modifier /
     Group / Sort filters, Availability table, Wayland shortcut-inhibited
     "Try a shortcut" capture mode, and Text Macros CRUD via tam-macro.
+  - Reliable layered Esc closing across all focus states, single-active-view
+    stacking, padded cards/margins, native Wayland fractional-scale HiDPI
+    rendering (wp_fractional_scale_v1 + wp_viewporter), and Wayland SHM
+    defaults (ELM_ACCEL=none / ELM_DISPLAY=wl).
   - Installed to ~/.local/bin/tam-keys and bound to Meta + K in
     tam-pane.
 

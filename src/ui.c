@@ -34,6 +34,7 @@
 typedef struct {
 	Evas_Object *win;
 	tk_inhibitor_t *inhibitor;
+	tk_hidpi_t *hidpi;
 
 	/* Data state */
 	tk_row_t *rows;
@@ -86,6 +87,7 @@ typedef struct {
 	Evas_Object *close_btn;
 
 	/* Section containers */
+	Evas_Object *content_slot;
 	Evas_Object *shortcuts_view;
 	Evas_Object *table_view;
 	Evas_Object *capture_view;
@@ -94,11 +96,13 @@ typedef struct {
 	/* Shortcuts widgets */
 	Evas_Object *search_entry;
 	Evas_Object *try_btn;
+	Evas_Object *filter_row;
 	Evas_Object *mod_hoversel;
 	Evas_Object *group_hoversel;
 	Evas_Object *sort_hoversel;
 	Evas_Object *avail_btn;
 	Evas_Object *reset_btn;
+	bool reset_btn_packed;
 	Evas_Object *count_lbl;
 	Evas_Object *shortcut_list;
 	Evas_Object *details_box;
@@ -119,10 +123,12 @@ typedef struct {
 
 	/* Macros view widgets */
 	Evas_Object *macro_err_lbl;
+	bool macro_err_packed;
 	Evas_Object *macro_search_entry;
 	Evas_Object *macro_add_btn;
 	Evas_Object *macro_count_lbl;
 	Evas_Object *macro_list;
+	Evas_Object *macro_right_scroller;
 	Evas_Object *macro_right_box;
 	Evas_Object *macro_key_entry;
 	Evas_Object *macro_desc_entry;
@@ -131,6 +137,7 @@ typedef struct {
 	Evas_Object *macro_val_lbl;
 } tk_app_t;
 
+static void on_entry_aborted(void *data, Evas_Object *obj, void *ev);
 static void rebuild_shortcuts_list(tk_app_t *app);
 static void rebuild_shortcut_details(tk_app_t *app);
 static void rebuild_availability_table(tk_app_t *app);
@@ -147,18 +154,41 @@ static char *markup_escape(const char *text) {
 	return esc ? esc : strdup("");
 }
 
+static Evas_Object *make_pad_rect(Evas_Object *parent, int w, int h) {
+	Evas_Object *r = evas_object_rectangle_add(evas_object_evas_get(parent));
+	evas_object_color_set(r, 0, 0, 0, 0);
+	evas_object_size_hint_min_set(r, w, h);
+	evas_object_size_hint_weight_set(r, 0.0, 0.0);
+	evas_object_size_hint_align_set(r, 0.5, 0.5);
+	evas_object_show(r);
+	return r;
+}
+
 static Evas_Object *make_label(Evas_Object *parent, const char *markup,
                                bool wrap, double align_x) {
 	Evas_Object *lbl = elm_label_add(parent);
+	const char *text = markup ? markup : "";
 	if (wrap) {
 		elm_label_line_wrap_set(lbl, ELM_WRAP_MIXED);
 		evas_object_size_hint_weight_set(lbl, EVAS_HINT_EXPAND, 0.0);
 		evas_object_size_hint_align_set(lbl, EVAS_HINT_FILL, 0.5);
+		const char *al = (align_x < 0.25) ? "left"
+		               : (align_x > 0.75) ? "right"
+		                                  : "center";
+		size_t n = strlen(text) + 48;
+		char *buf = malloc(n);
+		if (buf) {
+			snprintf(buf, n, "<align=%s>%s</align>", al, text);
+			elm_object_text_set(lbl, buf);
+			free(buf);
+		} else {
+			elm_object_text_set(lbl, text);
+		}
 	} else {
 		evas_object_size_hint_weight_set(lbl, 0.0, 0.0);
 		evas_object_size_hint_align_set(lbl, align_x, 0.5);
+		elm_object_text_set(lbl, text);
 	}
-	elm_object_text_set(lbl, markup ? markup : "");
 	evas_object_show(lbl);
 	return lbl;
 }
@@ -174,15 +204,18 @@ static Evas_Object *make_card(Evas_Object *parent, int r, int g, int b, int a,
 	evas_object_color_set(bg, r, g, b, a);
 	evas_object_size_hint_weight_set(bg, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(bg, EVAS_HINT_FILL, EVAS_HINT_FILL);
-	elm_table_pack(tbl, bg, 0, 0, 1, 1);
+	elm_table_pack(tbl, bg, 0, 0, 3, 3);
 	evas_object_show(bg);
+
+	elm_table_pack(tbl, make_pad_rect(tbl, pad_x, pad_y), 0, 0, 1, 1);
+	elm_table_pack(tbl, make_pad_rect(tbl, pad_x, pad_y), 2, 2, 1, 1);
 
 	Evas_Object *pad = elm_box_add(tbl);
 	elm_box_horizontal_set(pad, EINA_FALSE);
-	elm_box_padding_set(pad, pad_x, pad_y);
+	elm_box_padding_set(pad, 0, 6);
 	evas_object_size_hint_weight_set(pad, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(pad, EVAS_HINT_FILL, EVAS_HINT_FILL);
-	elm_table_pack(tbl, pad, 0, 0, 1, 1);
+	elm_table_pack(tbl, pad, 1, 1, 1, 1);
 	evas_object_show(pad);
 
 	if (out_inner_box)
@@ -198,7 +231,7 @@ static Evas_Object *make_pill_badge(Evas_Object *parent, const char *text,
 		is_accent ? 68 : 36,
 		is_accent ? 58 : 46,
 		is_accent ? 26 : 38,
-		255, 6, 4, &inner);
+		255, 8, 4, &inner);
 	evas_object_size_hint_weight_set(card, 0.0, 0.0);
 	evas_object_size_hint_align_set(card, 0.0, 0.5);
 
@@ -315,17 +348,27 @@ static void rebuild_shortcuts_list(tk_app_t *app) {
 	elm_list_clear(app->shortcut_list);
 
 	Elm_Object_Item *sel_it = NULL;
+	bool sort_by_key = (strcmp(app->sort_order, "key") == 0);
 	for (size_t i = 0; i < app->nfiltered; i++) {
 		const tk_row_t *r = &app->filtered[i];
-		char label[TK_MAX_FIELD * 2];
-		if (strcmp(app->sort_order, "key") == 0)
+		Elm_Object_Item *it = NULL;
+		if (sort_by_key) {
+			char label[TK_MAX_FIELD * 2];
 			snprintf(label, sizeof(label), "[%s]   %s", r->combo, r->does);
-		else
-			snprintf(label, sizeof(label), "%s   [%s]", r->does, r->combo);
-
-		Elm_Object_Item *it = elm_list_item_append(
-			app->shortcut_list, label, NULL, NULL,
-			on_shortcut_item_selected, (void *)(intptr_t)i);
+			it = elm_list_item_append(
+				app->shortcut_list, label, NULL, NULL,
+				on_shortcut_item_selected, (void *)(intptr_t)i);
+		} else {
+			char *cesc = markup_escape(r->combo);
+			char cmk[256];
+			snprintf(cmk, sizeof(cmk),
+			         "<color=" HEX_ACCENT "><b>%s</b></color>", cesc);
+			free(cesc);
+			Evas_Object *end_lbl = make_label(app->shortcut_list, cmk, false, 1.0);
+			it = elm_list_item_append(
+				app->shortcut_list, r->does, NULL, end_lbl,
+				on_shortcut_item_selected, (void *)(intptr_t)i);
+		}
 		if ((ssize_t)i == app->selected_idx)
 			sel_it = it;
 	}
@@ -342,10 +385,15 @@ static void rebuild_shortcuts_list(tk_app_t *app) {
 	bool has_filter = (strcmp(app->modifier, "all") != 0 ||
 	                   strcmp(app->group, "All groups") != 0 ||
 	                   app->search_query[0] != '\0');
-	if (has_filter)
+	if (has_filter && !app->reset_btn_packed) {
+		elm_box_pack_before(app->filter_row, app->reset_btn, app->count_lbl);
 		evas_object_show(app->reset_btn);
-	else
+		app->reset_btn_packed = true;
+	} else if (!has_filter && app->reset_btn_packed) {
+		elm_box_unpack(app->filter_row, app->reset_btn);
 		evas_object_hide(app->reset_btn);
+		app->reset_btn_packed = false;
+	}
 
 	rebuild_shortcut_details(app);
 }
@@ -379,7 +427,7 @@ static void populate_detail_cards(Evas_Object *box, const tk_row_t *r) {
 
 	/* 4. Action Explanation Card */
 	Evas_Object *act_inner = NULL;
-	Evas_Object *act_card = make_card(box, COL_CARD, 8, 6, &act_inner);
+	Evas_Object *act_card = make_card(box, COL_CARD, 12, 10, &act_inner);
 	elm_box_pack_end(act_inner, make_label(
 		act_inner, "<color=" HEX_ACCENT "><b>Action</b></color>", false, 0.0));
 	char *expl_esc = markup_escape(
@@ -394,7 +442,7 @@ static void populate_detail_cards(Evas_Object *box, const tk_row_t *r) {
 
 	/* 5. Why this shortcut (suggested) */
 	Evas_Object *why_inner = NULL;
-	Evas_Object *why_card = make_card(box, COL_CARD, 8, 6, &why_inner);
+	Evas_Object *why_card = make_card(box, COL_CARD, 12, 10, &why_inner);
 	elm_box_pack_end(why_inner, make_label(
 		why_inner,
 		"<color=" HEX_ACCENT "><b>Why this shortcut (suggested)</b></color>",
@@ -424,7 +472,7 @@ static void populate_detail_cards(Evas_Object *box, const tk_row_t *r) {
 
 	/* 7. Command & Arguments Card */
 	Evas_Object *cmd_inner = NULL;
-	Evas_Object *cmd_card = make_card(box, COL_BG, 8, 6, &cmd_inner);
+	Evas_Object *cmd_card = make_card(box, COL_BG, 12, 10, &cmd_inner);
 	elm_box_pack_end(cmd_inner, make_label(
 		cmd_inner,
 		"<color=" HEX_ACCENT "><b>Command &amp; Arguments</b></color>",
@@ -439,7 +487,7 @@ static void populate_detail_cards(Evas_Object *box, const tk_row_t *r) {
 
 	/* 8. Executable Path Card */
 	Evas_Object *path_inner = NULL;
-	Evas_Object *path_card = make_card(box, COL_BG, 8, 6, &path_inner);
+	Evas_Object *path_card = make_card(box, COL_BG, 12, 10, &path_inner);
 	elm_box_pack_end(path_inner, make_label(
 		path_inner,
 		"<color=" HEX_ACCENT "><b>Executable Path</b></color>",
@@ -485,6 +533,8 @@ static void rebuild_shortcut_details(tk_app_t *app) {
 
 	const tk_row_t *r = &app->filtered[app->selected_idx];
 	populate_detail_cards(app->details_box, r);
+	if (app->details_scroller)
+		elm_scroller_region_show(app->details_scroller, 0, 0, 1, 1);
 }
 
 static void rebuild_availability_table(tk_app_t *app) {
@@ -828,8 +878,16 @@ static void rebuild_macros_list(tk_app_t *app) {
 		snprintf(emk, sizeof(emk), "<color=" HEX_DANGER "><b>%s</b></color>", eesc);
 		free(eesc);
 		elm_object_text_set(app->macro_err_lbl, emk);
+		if (!app->macro_err_packed) {
+			elm_box_pack_start(app->macros_view, app->macro_err_lbl);
+			app->macro_err_packed = true;
+		}
 		evas_object_show(app->macro_err_lbl);
 	} else {
+		if (app->macro_err_packed) {
+			elm_box_unpack(app->macros_view, app->macro_err_lbl);
+			app->macro_err_packed = false;
+		}
 		evas_object_hide(app->macro_err_lbl);
 	}
 
@@ -1139,6 +1197,8 @@ static void rebuild_macro_right_pane(tk_app_t *app) {
 		free(kesc);
 		evas_object_smart_callback_add(ke, "changed",
 		                               on_macro_key_entry_changed, app);
+		evas_object_smart_callback_add(ke, "aborted",
+		                               on_entry_aborted, app);
 		evas_object_show(ke);
 		app->macro_key_entry = ke;
 		elm_box_pack_end(krow, ke);
@@ -1170,6 +1230,8 @@ static void rebuild_macro_right_pane(tk_app_t *app) {
 		char *desc_esc = markup_escape(cur ? cur->description : "");
 		elm_entry_entry_set(de, desc_esc);
 		free(desc_esc);
+		evas_object_smart_callback_add(de, "aborted",
+		                               on_entry_aborted, app);
 		evas_object_show(de);
 		app->macro_desc_entry = de;
 		elm_box_pack_end(app->macro_right_box, de);
@@ -1189,6 +1251,8 @@ static void rebuild_macro_right_pane(tk_app_t *app) {
 		char *tesc = markup_escape(cur && cur->text ? cur->text : "");
 		elm_entry_entry_set(te, tesc);
 		free(tesc);
+		evas_object_smart_callback_add(te, "aborted",
+		                               on_entry_aborted, app);
 		evas_object_show(te);
 		app->macro_text_entry = te;
 		elm_box_pack_end(app->macro_right_box, te);
@@ -1343,16 +1407,22 @@ static void rebuild_macro_right_pane(tk_app_t *app) {
 		elm_box_pack_end(dinner, drow);
 		elm_box_pack_end(app->macro_right_box, dcard);
 	}
+	if (app->macro_right_scroller)
+		elm_scroller_region_show(app->macro_right_scroller, 0, 0, 1, 1);
 }
 
 static void update_section_visibility(tk_app_t *app) {
+	if (app->content_slot)
+		elm_box_unpack_all(app->content_slot);
 	evas_object_hide(app->shortcuts_view);
 	evas_object_hide(app->table_view);
 	evas_object_hide(app->capture_view);
 	evas_object_hide(app->macros_view);
 
 	if (app->capturing) {
+		elm_box_pack_end(app->content_slot, app->capture_view);
 		evas_object_show(app->capture_view);
+		elm_object_focus_set(app->win, EINA_TRUE);
 		return;
 	}
 
@@ -1361,6 +1431,7 @@ static void update_section_visibility(tk_app_t *app) {
 			app->title_lbl,
 			"<font_size=18><color=" HEX_FG "><b>Text macros</b></color></font_size>");
 		elm_win_title_set(app->win, "Text macros — tam-keys");
+		elm_box_pack_end(app->content_slot, app->macros_view);
 		evas_object_show(app->macros_view);
 		return;
 	}
@@ -1372,9 +1443,13 @@ static void update_section_visibility(tk_app_t *app) {
 	if (app->showing_table) {
 		elm_object_text_set(app->avail_btn, "Back to list");
 		rebuild_availability_table(app);
+		elm_box_pack_end(app->content_slot, app->table_view);
 		evas_object_show(app->table_view);
+		if (app->table_scroller)
+			elm_scroller_region_show(app->table_scroller, 0, 0, 1, 1);
 	} else {
 		elm_object_text_set(app->avail_btn, "Availability table");
+		elm_box_pack_end(app->content_slot, app->shortcuts_view);
 		evas_object_show(app->shortcuts_view);
 	}
 }
@@ -1466,14 +1541,20 @@ static void normalize_evas_key(const char *evas_key, char *out, size_t out_len) 
 	}
 }
 
-static void on_win_key_down(void *data, Evas *e, Evas_Object *obj,
-                            void *event_info) {
-	(void)e;
-	(void)obj;
-	tk_app_t *app = data;
-	Evas_Event_Key_Down *ev = event_info;
+static bool is_text_entry_focused(const tk_app_t *app) {
+	Evas_Object *f = elm_object_focused_object_get(app->win);
+	if (!f)
+		return false;
+	return f == app->search_entry ||
+	       f == app->macro_search_entry ||
+	       f == app->macro_key_entry ||
+	       f == app->macro_desc_entry ||
+	       f == app->macro_text_entry;
+}
+
+static Eina_Bool handle_key_down(tk_app_t *app, Evas_Event_Key_Down *ev) {
 	if (!ev || !ev->key)
-		return;
+		return EINA_FALSE;
 
 	bool ctrl = evas_key_modifier_is_set(ev->modifiers, "Control");
 	bool alt = evas_key_modifier_is_set(ev->modifiers, "Alt");
@@ -1485,16 +1566,16 @@ static void on_win_key_down(void *data, Evas *e, Evas_Object *obj,
 	if (app->capturing) {
 		if (!app->macro_capturing && strcmp(ev->key, "Escape") == 0) {
 			handle_escape_step(app);
-			return;
+			return EINA_TRUE;
 		}
 		if (!app->macro_capturing && app->has_last_captured &&
 		    (strcmp(ev->key, "Return") == 0 ||
 		     strcmp(ev->key, "KP_Enter") == 0)) {
 			finish_capture(app);
-			return;
+			return EINA_TRUE;
 		}
 		if (is_modifier_keysym(ev->key))
-			return;
+			return EINA_TRUE;
 
 		uint32_t mask = (meta ? 64u : 0u) | (ctrl ? 4u : 0u) |
 		                (alt ? 8u : 0u) | (shift ? 1u : 0u);
@@ -1509,7 +1590,7 @@ static void on_win_key_down(void *data, Evas *e, Evas_Object *obj,
 				tk_macro_key_identity(key, mkey, sizeof(mkey));
 			}
 			if (mkey[0] == '\0')
-				return;
+				return EINA_TRUE;
 			snprintf(app->pending_macro_key, sizeof(app->pending_macro_key),
 			         "%s", mkey);
 			snprintf(app->macro_edit_key, sizeof(app->macro_edit_key),
@@ -1519,7 +1600,7 @@ static void on_win_key_down(void *data, Evas *e, Evas_Object *obj,
 			snprintf(app->capture_result, sizeof(app->capture_result),
 			         "Recorded %s. Release the key.", mkey);
 			rebuild_capture_view(app);
-			return;
+			return EINA_TRUE;
 		}
 
 		app->last_tried_chord_len =
@@ -1543,65 +1624,91 @@ static void on_win_key_down(void *data, Evas *e, Evas_Object *obj,
 		}
 		free(matches);
 		rebuild_capture_view(app);
-		return;
+		return EINA_TRUE;
 	}
+
+	if (ev->event_flags & EVAS_EVENT_FLAG_ON_HOLD)
+		return EINA_FALSE;
 
 	/* Non-capturing shortcuts */
 	if (strcmp(ev->key, "Escape") == 0) {
 		handle_escape_step(app);
-		return;
+		return EINA_TRUE;
 	}
 	if ((meta && strcmp(ev->key, "BackSpace") == 0) ||
 	    (ctrl && (strcmp(ev->key, "q") == 0 || strcmp(ev->key, "Q") == 0))) {
 		elm_exit();
-		return;
+		return EINA_TRUE;
 	}
 	if (ctrl && strcmp(ev->key, "1") == 0) {
 		snprintf(app->current_section, sizeof(app->current_section),
 		         "shortcuts");
 		update_section_visibility(app);
 		elm_object_focus_set(app->search_entry, EINA_TRUE);
-		return;
+		return EINA_TRUE;
 	}
 	if (ctrl && strcmp(ev->key, "2") == 0) {
 		snprintf(app->current_section, sizeof(app->current_section), "macros");
 		snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "none");
 		update_section_visibility(app);
 		elm_object_focus_set(app->macro_search_entry, EINA_TRUE);
-		return;
+		return EINA_TRUE;
 	}
 	if (ctrl && (strcmp(ev->key, "f") == 0 || strcmp(ev->key, "F") == 0)) {
 		if (strcmp(app->current_section, "macros") == 0)
 			elm_object_focus_set(app->macro_search_entry, EINA_TRUE);
 		else
 			elm_object_focus_set(app->search_entry, EINA_TRUE);
-		return;
+		return EINA_TRUE;
+	}
+	if (!ctrl && !alt && !meta && strcmp(ev->key, "slash") == 0 &&
+	    !is_text_entry_focused(app)) {
+		if (strcmp(app->current_section, "macros") == 0)
+			elm_object_focus_set(app->macro_search_entry, EINA_TRUE);
+		else
+			elm_object_focus_set(app->search_entry, EINA_TRUE);
+		return EINA_TRUE;
+	}
+	if (ctrl && (strcmp(ev->key, "c") == 0 || strcmp(ev->key, "C") == 0) &&
+	    !is_text_entry_focused(app)) {
+		if (strcmp(app->current_section, "macros") == 0) {
+			if (app->selected_macro_idx >= 0 &&
+			    (size_t)app->selected_macro_idx < app->nfiltered_macros) {
+				const tk_macro_t *m =
+					&app->filtered_macros[app->selected_macro_idx];
+				tk_backend_copy_clipboard(m->text ? m->text : "");
+				return EINA_TRUE;
+			}
+		} else if (app->selected_idx >= 0 &&
+		           (size_t)app->selected_idx < app->nfiltered) {
+			const tk_row_t *r = &app->filtered[app->selected_idx];
+			if (r->arg[0] != '\0') {
+				tk_backend_copy_clipboard(r->arg);
+				return EINA_TRUE;
+			}
+		}
 	}
 	if (ctrl && (strcmp(ev->key, "u") == 0 || strcmp(ev->key, "U") == 0)) {
 		reload_all_data(app);
-		return;
+		return EINA_TRUE;
 	}
 	if (ctrl && (strcmp(ev->key, "n") == 0 || strcmp(ev->key, "N") == 0) &&
 	    strcmp(app->current_section, "macros") == 0) {
 		snprintf(app->macro_editor_mode, sizeof(app->macro_editor_mode), "add");
 		app->macro_edit_key[0] = '\0';
 		rebuild_macro_right_pane(app);
-		return;
+		return EINA_TRUE;
 	}
+	return EINA_FALSE;
 }
 
-static void on_win_key_up(void *data, Evas *e, Evas_Object *obj,
-                          void *event_info) {
-	(void)e;
-	(void)obj;
-	tk_app_t *app = data;
-	Evas_Event_Key_Up *ev = event_info;
+static Eina_Bool handle_key_up(tk_app_t *app, Evas_Event_Key_Up *ev) {
 	if (!ev || !ev->key)
-		return;
+		return EINA_FALSE;
 	if (!app->macro_capturing || app->pending_macro_key[0] == '\0')
-		return;
+		return EINA_FALSE;
 	if (strcmp(ev->key, app->captured_keyname) != 0)
-		return;
+		return EINA_FALSE;
 
 	char recorded[TK_MAX_KEY];
 	snprintf(recorded, sizeof(recorded), "%s", app->pending_macro_key);
@@ -1616,6 +1723,42 @@ static void on_win_key_up(void *data, Evas *e, Evas_Object *obj,
 		free(kesc);
 		update_macro_avail_badge(app);
 	}
+	return EINA_TRUE;
+}
+
+static Eina_Bool on_win_elm_event(void *data, Evas_Object *obj,
+                                  Evas_Object *src, Evas_Callback_Type type,
+                                  void *event_info) {
+	(void)obj;
+	(void)src;
+	tk_app_t *app = data;
+	if (type == EVAS_CALLBACK_KEY_DOWN)
+		return handle_key_down(app, event_info);
+	if (type == EVAS_CALLBACK_KEY_UP)
+		return handle_key_up(app, event_info);
+	return EINA_FALSE;
+}
+
+static void on_search_activated(void *data, Evas_Object *obj, void *ev) {
+	(void)obj;
+	(void)ev;
+	tk_app_t *app = data;
+	if (app->shortcut_list)
+		elm_object_focus_set(app->shortcut_list, EINA_TRUE);
+}
+
+static void on_macro_search_activated(void *data, Evas_Object *obj, void *ev) {
+	(void)obj;
+	(void)ev;
+	tk_app_t *app = data;
+	if (app->macro_list)
+		elm_object_focus_set(app->macro_list, EINA_TRUE);
+}
+
+static void on_entry_aborted(void *data, Evas_Object *obj, void *ev) {
+	(void)obj;
+	(void)ev;
+	handle_escape_step((tk_app_t *)data);
 }
 
 /* ---- Control callbacks ---- */
@@ -1768,8 +1911,18 @@ static Eina_Bool on_auto_close_timer(void *data) {
 
 int tk_ui_run(int argc, char **argv, const char *initial_section,
               int auto_close_ms) {
+	/*
+	 * Prefer Wayland SHM for this flat 2D UI unless overridden by the user:
+	 * avoids unnecessary EGL/DRM driver probes (e.g. legacy i915 ioctl noise)
+	 * and X11 probing while keeping full wp_viewporter HiDPI sharpness.
+	 */
+	setenv("ELM_ACCEL", "none", 0);
+	if (getenv("WAYLAND_DISPLAY"))
+		setenv("ELM_DISPLAY", "wl", 0);
+
 	elm_init(argc, argv);
 	elm_policy_set(ELM_POLICY_QUIT, ELM_POLICY_QUIT_LAST_WINDOW_CLOSED);
+	elm_config_font_hint_type_set(EVAS_FONT_HINTING_BYTECODE);
 
 	tk_app_t app;
 	memset(&app, 0, sizeof(app));
@@ -1802,12 +1955,23 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_win_resize_object_add(app.win, bg);
 	evas_object_show(bg);
 
+	/* Outer padded frame for window margins */
+	Evas_Object *outer = elm_table_add(app.win);
+	evas_object_size_hint_weight_set(outer, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+	evas_object_size_hint_align_set(outer, EVAS_HINT_FILL, EVAS_HINT_FILL);
+	elm_win_resize_object_add(app.win, outer);
+	evas_object_show(outer);
+
+	elm_table_pack(outer, make_pad_rect(outer, 14, 12), 0, 0, 1, 1);
+	elm_table_pack(outer, make_pad_rect(outer, 14, 12), 2, 2, 1, 1);
+
 	/* Root vertical box */
-	Evas_Object *root = elm_box_add(app.win);
+	Evas_Object *root = elm_box_add(outer);
 	elm_box_horizontal_set(root, EINA_FALSE);
-	elm_box_padding_set(root, 12, 10);
+	elm_box_padding_set(root, 0, 10);
 	evas_object_size_hint_weight_set(root, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
-	elm_win_resize_object_add(app.win, root);
+	evas_object_size_hint_align_set(root, EVAS_HINT_FILL, EVAS_HINT_FILL);
+	elm_table_pack(outer, root, 1, 1, 1, 1);
 	evas_object_show(root);
 
 	/* 1. Header Bar */
@@ -1852,17 +2016,27 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_box_pack_end(hdr, spacer);
 
 	app.close_btn = elm_button_add(hdr);
-	elm_object_text_set(app.close_btn, "Close  Esc");
+	elm_object_text_set(app.close_btn, "Close  (Esc)");
 	evas_object_smart_callback_add(app.close_btn, "clicked", on_win_del, &app);
 	evas_object_show(app.close_btn);
 	elm_box_pack_end(hdr, app.close_btn);
 
 	elm_box_pack_end(root, hdr);
 
+	/* Active view slot (holds only the single visible section view) */
+	app.content_slot = elm_box_add(root);
+	elm_box_horizontal_set(app.content_slot, EINA_FALSE);
+	evas_object_size_hint_weight_set(app.content_slot, EVAS_HINT_EXPAND,
+	                                 EVAS_HINT_EXPAND);
+	evas_object_size_hint_align_set(app.content_slot, EVAS_HINT_FILL,
+	                                EVAS_HINT_FILL);
+	evas_object_show(app.content_slot);
+	elm_box_pack_end(root, app.content_slot);
+
 	/* 2. Shortcuts View */
-	app.shortcuts_view = elm_box_add(root);
+	app.shortcuts_view = elm_box_add(app.content_slot);
 	elm_box_horizontal_set(app.shortcuts_view, EINA_FALSE);
-	elm_box_padding_set(app.shortcuts_view, 10, 8);
+	elm_box_padding_set(app.shortcuts_view, 0, 8);
 	evas_object_size_hint_weight_set(app.shortcuts_view, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.shortcuts_view, EVAS_HINT_FILL,
@@ -1886,6 +2060,10 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	evas_object_size_hint_align_set(app.search_entry, EVAS_HINT_FILL, 0.5);
 	evas_object_smart_callback_add(app.search_entry, "changed",
 	                               on_search_changed, &app);
+	evas_object_smart_callback_add(app.search_entry, "activated",
+	                               on_search_activated, &app);
+	evas_object_smart_callback_add(app.search_entry, "aborted",
+	                               on_entry_aborted, &app);
 	evas_object_show(app.search_entry);
 	elm_box_pack_end(srow, app.search_entry);
 
@@ -1899,6 +2077,7 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 
 	/* Filter row */
 	Evas_Object *frow = elm_box_add(app.shortcuts_view);
+	app.filter_row = frow;
 	elm_box_horizontal_set(frow, EINA_TRUE);
 	elm_box_padding_set(frow, 8, 0);
 	evas_object_size_hint_weight_set(frow, EVAS_HINT_EXPAND, 0.0);
@@ -1978,22 +2157,23 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_object_text_set(app.reset_btn, "Reset filters");
 	evas_object_smart_callback_add(app.reset_btn, "clicked",
 	                               on_reset_filters_clicked, &app);
-	elm_box_pack_end(frow, app.reset_btn);
+	app.reset_btn_packed = false;
 
 	app.count_lbl = make_label(frow, "", false, 1.0);
 	elm_box_pack_end(frow, app.count_lbl);
 
 	elm_box_pack_end(app.shortcuts_view, frow);
 
-	/* Split panes: Left shortcut list (57%) + Right details inspector (43%) */
+	/* Split panes: Left shortcut list (52%) + Right details inspector (48%) */
 	Evas_Object *split = elm_panes_add(app.shortcuts_view);
-	elm_panes_content_left_size_set(split, 0.56);
+	elm_panes_content_left_size_set(split, 0.52);
 	evas_object_size_hint_weight_set(split, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(split, EVAS_HINT_FILL, EVAS_HINT_FILL);
 	evas_object_show(split);
 
 	app.shortcut_list = elm_list_add(split);
 	evas_object_data_set(app.shortcut_list, "tk_app", &app);
+	elm_list_mode_set(app.shortcut_list, ELM_LIST_COMPRESS);
 	elm_list_select_mode_set(app.shortcut_list, ELM_OBJECT_SELECT_MODE_ALWAYS);
 	evas_object_size_hint_weight_set(app.shortcut_list, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
@@ -2002,30 +2182,59 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	evas_object_show(app.shortcut_list);
 	elm_object_part_content_set(split, "left", app.shortcut_list);
 
-	app.details_scroller = elm_scroller_add(split);
+	Evas_Object *details_panel = elm_table_add(split);
+	evas_object_size_hint_weight_set(details_panel, EVAS_HINT_EXPAND,
+	                                 EVAS_HINT_EXPAND);
+	evas_object_size_hint_align_set(details_panel, EVAS_HINT_FILL,
+	                                EVAS_HINT_FILL);
+	evas_object_show(details_panel);
+
+	Evas_Object *details_bg =
+		evas_object_rectangle_add(evas_object_evas_get(app.win));
+	evas_object_color_set(details_bg, COL_SURFACE);
+	evas_object_size_hint_weight_set(details_bg, EVAS_HINT_EXPAND,
+	                                 EVAS_HINT_EXPAND);
+	evas_object_size_hint_align_set(details_bg, EVAS_HINT_FILL, EVAS_HINT_FILL);
+	elm_table_pack(details_panel, details_bg, 0, 0, 1, 1);
+	evas_object_show(details_bg);
+
+	app.details_scroller = elm_scroller_add(details_panel);
 	elm_scroller_bounce_set(app.details_scroller, EINA_FALSE, EINA_TRUE);
+	elm_scroller_policy_set(app.details_scroller,
+	                        ELM_SCROLLER_POLICY_OFF,
+	                        ELM_SCROLLER_POLICY_AUTO);
+	elm_scroller_content_min_limit(app.details_scroller, EINA_TRUE, EINA_FALSE);
 	evas_object_size_hint_weight_set(app.details_scroller, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.details_scroller, EVAS_HINT_FILL,
 	                                EVAS_HINT_FILL);
 	evas_object_show(app.details_scroller);
 
-	app.details_box = elm_box_add(app.details_scroller);
+	Evas_Object *details_pad = elm_table_add(app.details_scroller);
+	evas_object_size_hint_weight_set(details_pad, EVAS_HINT_EXPAND, 0.0);
+	evas_object_size_hint_align_set(details_pad, EVAS_HINT_FILL, 0.0);
+	evas_object_show(details_pad);
+	elm_table_pack(details_pad, make_pad_rect(details_pad, 14, 12), 0, 0, 1, 1);
+	elm_table_pack(details_pad, make_pad_rect(details_pad, 14, 12), 2, 2, 1, 1);
+
+	app.details_box = elm_box_add(details_pad);
 	elm_box_horizontal_set(app.details_box, EINA_FALSE);
-	elm_box_padding_set(app.details_box, 10, 10);
+	elm_box_padding_set(app.details_box, 0, 10);
 	evas_object_size_hint_weight_set(app.details_box, EVAS_HINT_EXPAND, 0.0);
 	evas_object_size_hint_align_set(app.details_box, EVAS_HINT_FILL, 0.0);
 	evas_object_show(app.details_box);
-	elm_object_content_set(app.details_scroller, app.details_box);
-	elm_object_part_content_set(split, "right", app.details_scroller);
+	elm_table_pack(details_pad, app.details_box, 1, 1, 1, 1);
+
+	elm_object_content_set(app.details_scroller, details_pad);
+	elm_table_pack(details_panel, app.details_scroller, 0, 0, 1, 1);
+	elm_object_part_content_set(split, "right", details_panel);
 
 	elm_box_pack_end(app.shortcuts_view, split);
-	elm_box_pack_end(root, app.shortcuts_view);
 
 	/* 3. Availability Table View */
-	app.table_view = elm_box_add(root);
+	app.table_view = elm_box_add(app.content_slot);
 	elm_box_horizontal_set(app.table_view, EINA_FALSE);
-	elm_box_padding_set(app.table_view, 8, 8);
+	elm_box_padding_set(app.table_view, 0, 8);
 	evas_object_size_hint_weight_set(app.table_view, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.table_view, EVAS_HINT_FILL,
@@ -2050,6 +2259,10 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_box_pack_end(app.table_view, tbar);
 
 	app.table_scroller = elm_scroller_add(app.table_view);
+	elm_scroller_policy_set(app.table_scroller,
+	                        ELM_SCROLLER_POLICY_OFF,
+	                        ELM_SCROLLER_POLICY_AUTO);
+	elm_scroller_content_min_limit(app.table_scroller, EINA_TRUE, EINA_FALSE);
 	evas_object_size_hint_weight_set(app.table_scroller, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.table_scroller, EVAS_HINT_FILL,
@@ -2058,18 +2271,17 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 
 	app.table_box = elm_box_add(app.table_scroller);
 	elm_box_horizontal_set(app.table_box, EINA_FALSE);
-	elm_box_padding_set(app.table_box, 8, 8);
+	elm_box_padding_set(app.table_box, 0, 8);
 	evas_object_size_hint_weight_set(app.table_box, EVAS_HINT_EXPAND, 0.0);
 	evas_object_size_hint_align_set(app.table_box, EVAS_HINT_FILL, 0.0);
 	evas_object_show(app.table_box);
 	elm_object_content_set(app.table_scroller, app.table_box);
 	elm_box_pack_end(app.table_view, app.table_scroller);
-	elm_box_pack_end(root, app.table_view);
 
 	/* 4. Capture Mode View ("Try a shortcut") */
-	app.capture_view = elm_box_add(root);
+	app.capture_view = elm_box_add(app.content_slot);
 	elm_box_horizontal_set(app.capture_view, EINA_FALSE);
-	elm_box_padding_set(app.capture_view, 10, 10);
+	elm_box_padding_set(app.capture_view, 0, 10);
 	evas_object_size_hint_weight_set(app.capture_view, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.capture_view, EVAS_HINT_FILL,
@@ -2112,13 +2324,17 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	evas_object_show(csplit);
 
 	Evas_Object *try_scr = elm_scroller_add(csplit);
+	elm_scroller_policy_set(try_scr,
+	                        ELM_SCROLLER_POLICY_OFF,
+	                        ELM_SCROLLER_POLICY_AUTO);
+	elm_scroller_content_min_limit(try_scr, EINA_TRUE, EINA_FALSE);
 	evas_object_size_hint_weight_set(try_scr, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(try_scr, EVAS_HINT_FILL, EVAS_HINT_FILL);
 	evas_object_show(try_scr);
 
 	app.cap_try_box = elm_box_add(try_scr);
 	elm_box_horizontal_set(app.cap_try_box, EINA_FALSE);
-	elm_box_padding_set(app.cap_try_box, 10, 10);
+	elm_box_padding_set(app.cap_try_box, 0, 10);
 	evas_object_size_hint_weight_set(app.cap_try_box, EVAS_HINT_EXPAND, 0.0);
 	evas_object_size_hint_align_set(app.cap_try_box, EVAS_HINT_FILL, 0.0);
 	evas_object_show(app.cap_try_box);
@@ -2126,13 +2342,17 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_object_part_content_set(csplit, "left", try_scr);
 
 	Evas_Object *does_scr = elm_scroller_add(csplit);
+	elm_scroller_policy_set(does_scr,
+	                        ELM_SCROLLER_POLICY_OFF,
+	                        ELM_SCROLLER_POLICY_AUTO);
+	elm_scroller_content_min_limit(does_scr, EINA_TRUE, EINA_FALSE);
 	evas_object_size_hint_weight_set(does_scr, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(does_scr, EVAS_HINT_FILL, EVAS_HINT_FILL);
 	evas_object_show(does_scr);
 
 	app.cap_does_box = elm_box_add(does_scr);
 	elm_box_horizontal_set(app.cap_does_box, EINA_FALSE);
-	elm_box_padding_set(app.cap_does_box, 10, 10);
+	elm_box_padding_set(app.cap_does_box, 0, 10);
 	evas_object_size_hint_weight_set(app.cap_does_box, EVAS_HINT_EXPAND, 0.0);
 	evas_object_size_hint_align_set(app.cap_does_box, EVAS_HINT_FILL, 0.0);
 	evas_object_show(app.cap_does_box);
@@ -2140,12 +2360,11 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_object_part_content_set(csplit, "right", does_scr);
 
 	elm_box_pack_end(app.capture_view, csplit);
-	elm_box_pack_end(root, app.capture_view);
 
 	/* 5. Text Macros View */
-	app.macros_view = elm_box_add(root);
+	app.macros_view = elm_box_add(app.content_slot);
 	elm_box_horizontal_set(app.macros_view, EINA_FALSE);
-	elm_box_padding_set(app.macros_view, 10, 8);
+	elm_box_padding_set(app.macros_view, 0, 8);
 	evas_object_size_hint_weight_set(app.macros_view, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.macros_view, EVAS_HINT_FILL,
@@ -2153,7 +2372,7 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 
 	app.macro_err_lbl = make_label(app.macros_view, "", true, 0.0);
 	evas_object_hide(app.macro_err_lbl);
-	elm_box_pack_end(app.macros_view, app.macro_err_lbl);
+	app.macro_err_packed = false;
 
 	Evas_Object *msrow = elm_box_add(app.macros_view);
 	elm_box_horizontal_set(msrow, EINA_TRUE);
@@ -2174,6 +2393,10 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	                                0.5);
 	evas_object_smart_callback_add(app.macro_search_entry, "changed",
 	                               on_macro_search_changed, &app);
+	evas_object_smart_callback_add(app.macro_search_entry, "activated",
+	                               on_macro_search_activated, &app);
+	evas_object_smart_callback_add(app.macro_search_entry, "aborted",
+	                               on_entry_aborted, &app);
 	evas_object_show(app.macro_search_entry);
 	elm_box_pack_end(msrow, app.macro_search_entry);
 
@@ -2201,13 +2424,14 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_box_pack_end(app.macros_view, msub);
 
 	Evas_Object *msplit = elm_panes_add(app.macros_view);
-	elm_panes_content_left_size_set(msplit, 0.55);
+	elm_panes_content_left_size_set(msplit, 0.52);
 	evas_object_size_hint_weight_set(msplit, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(msplit, EVAS_HINT_FILL, EVAS_HINT_FILL);
 	evas_object_show(msplit);
 
 	app.macro_list = elm_list_add(msplit);
 	evas_object_data_set(app.macro_list, "tk_app", &app);
+	elm_list_mode_set(app.macro_list, ELM_LIST_COMPRESS);
 	elm_list_select_mode_set(app.macro_list, ELM_OBJECT_SELECT_MODE_ALWAYS);
 	evas_object_size_hint_weight_set(app.macro_list, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
@@ -2216,26 +2440,57 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	evas_object_show(app.macro_list);
 	elm_object_part_content_set(msplit, "left", app.macro_list);
 
-	Evas_Object *mright_scr = elm_scroller_add(msplit);
+	Evas_Object *mright_panel = elm_table_add(msplit);
+	evas_object_size_hint_weight_set(mright_panel, EVAS_HINT_EXPAND,
+	                                 EVAS_HINT_EXPAND);
+	evas_object_size_hint_align_set(mright_panel, EVAS_HINT_FILL,
+	                                EVAS_HINT_FILL);
+	evas_object_show(mright_panel);
+
+	Evas_Object *mright_bg =
+		evas_object_rectangle_add(evas_object_evas_get(app.win));
+	evas_object_color_set(mright_bg, COL_SURFACE);
+	evas_object_size_hint_weight_set(mright_bg, EVAS_HINT_EXPAND,
+	                                 EVAS_HINT_EXPAND);
+	evas_object_size_hint_align_set(mright_bg, EVAS_HINT_FILL, EVAS_HINT_FILL);
+	elm_table_pack(mright_panel, mright_bg, 0, 0, 1, 1);
+	evas_object_show(mright_bg);
+
+	Evas_Object *mright_scr = elm_scroller_add(mright_panel);
+	app.macro_right_scroller = mright_scr;
+	elm_scroller_policy_set(mright_scr,
+	                        ELM_SCROLLER_POLICY_OFF,
+	                        ELM_SCROLLER_POLICY_AUTO);
+	elm_scroller_content_min_limit(mright_scr, EINA_TRUE, EINA_FALSE);
 	evas_object_size_hint_weight_set(mright_scr, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(mright_scr, EVAS_HINT_FILL,
 	                                EVAS_HINT_FILL);
 	evas_object_show(mright_scr);
 
-	app.macro_right_box = elm_box_add(mright_scr);
+	Evas_Object *mright_pad = elm_table_add(mright_scr);
+	evas_object_size_hint_weight_set(mright_pad, EVAS_HINT_EXPAND,
+	                                 EVAS_HINT_EXPAND);
+	evas_object_size_hint_align_set(mright_pad, EVAS_HINT_FILL, EVAS_HINT_FILL);
+	evas_object_show(mright_pad);
+	elm_table_pack(mright_pad, make_pad_rect(mright_pad, 14, 12), 0, 0, 1, 1);
+	elm_table_pack(mright_pad, make_pad_rect(mright_pad, 14, 12), 2, 2, 1, 1);
+
+	app.macro_right_box = elm_box_add(mright_pad);
 	elm_box_horizontal_set(app.macro_right_box, EINA_FALSE);
-	elm_box_padding_set(app.macro_right_box, 10, 10);
+	elm_box_padding_set(app.macro_right_box, 0, 10);
 	evas_object_size_hint_weight_set(app.macro_right_box, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.macro_right_box, EVAS_HINT_FILL,
 	                                EVAS_HINT_FILL);
 	evas_object_show(app.macro_right_box);
-	elm_object_content_set(mright_scr, app.macro_right_box);
-	elm_object_part_content_set(msplit, "right", mright_scr);
+	elm_table_pack(mright_pad, app.macro_right_box, 1, 1, 1, 1);
+
+	elm_object_content_set(mright_scr, mright_pad);
+	elm_table_pack(mright_panel, mright_scr, 0, 0, 1, 1);
+	elm_object_part_content_set(msplit, "right", mright_panel);
 
 	elm_box_pack_end(app.macros_view, msplit);
-	elm_box_pack_end(root, app.macros_view);
 
 	/* Populate lists and show window */
 	rebuild_shortcuts_list(&app);
@@ -2245,18 +2500,18 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	evas_object_resize(app.win, 1040, 720);
 	evas_object_show(app.win);
 
-	/* Create Wayland shortcut inhibitor and global key snooper */
+	/* Focus the initial search field so typing and Esc work immediately */
+	if (strcmp(app.current_section, "macros") == 0)
+		elm_object_focus_set(app.macro_search_entry, EINA_TRUE);
+	else
+		elm_object_focus_set(app.search_entry, EINA_TRUE);
+
+	/* Create Wayland HiDPI fractional scaler, shortcut inhibitor, and key handler */
+	app.hidpi = tk_hidpi_create(app.win, 1040, 720);
 	app.inhibitor =
 		tk_inhibit_create(app.win, on_inhibit_state_changed, &app);
 
-	Evas_Modifier_Mask empty_mask = 0;
-	Eina_Bool grabbed =
-		evas_object_key_grab(bg, "Escape", empty_mask, empty_mask, EINA_FALSE);
-	(void)grabbed;
-	evas_object_event_callback_add(app.win, EVAS_CALLBACK_KEY_DOWN,
-	                               on_win_key_down, &app);
-	evas_object_event_callback_add(app.win, EVAS_CALLBACK_KEY_UP,
-	                               on_win_key_up, &app);
+	elm_object_event_callback_add(app.win, on_win_elm_event, &app);
 
 	if (auto_close_ms > 0)
 		ecore_timer_add((double)auto_close_ms / 1000.0,
@@ -2265,6 +2520,7 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	elm_run();
 
 	tk_inhibit_destroy(app.inhibitor);
+	tk_hidpi_destroy(app.hidpi);
 	free(app.rows);
 	free(app.filtered);
 	tk_macros_free(app.macros, app.nmacros);

@@ -30,6 +30,8 @@ VERSION := $(shell tr -d '[:space:]' < VERSION)
 WAYLAND_SCANNER := $(shell $(PKG_CONFIG) --variable=wayland_scanner wayland-scanner)
 WAYLAND_PROTOCOLS := $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)
 INHIBIT_XML := $(WAYLAND_PROTOCOLS)/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml
+VIEWPORTER_XML := $(WAYLAND_PROTOCOLS)/stable/viewporter/viewporter.xml
+FSCALE_XML := $(WAYLAND_PROTOCOLS)/staging/fractional-scale/fractional-scale-v1.xml
 
 CFLAGS ?= -O2 -g
 override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
@@ -47,7 +49,15 @@ PROTO_H = $(B)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h
 PROTO_C = $(B)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.c
 PROTO_O = $(B)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.o
 
-UI_OBJS = $(B)/main.o $(B)/ui.o $(B)/inhibit.o $(PROTO_O)
+VP_H = $(B)/viewporter-client-protocol.h
+VP_C = $(B)/viewporter-client-protocol.c
+VP_O = $(B)/viewporter-client-protocol.o
+
+FS_H = $(B)/fractional-scale-v1-client-protocol.h
+FS_C = $(B)/fractional-scale-v1-client-protocol.c
+FS_O = $(B)/fractional-scale-v1-client-protocol.o
+
+UI_OBJS = $(B)/main.o $(B)/ui.o $(B)/inhibit.o $(B)/hidpi.o $(PROTO_O) $(VP_O) $(FS_O)
 
 TEST_BINS = $(B)/tests/test_model $(B)/tests/test_catalog \
 	$(B)/tests/test_macros $(B)/tests/test_backend
@@ -68,16 +78,40 @@ $(PROTO_O): $(PROTO_C) $(PROTO_H)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wno-pedantic -c -o $@ $<
 
+$(VP_H): $(VIEWPORTER_XML)
+	@mkdir -p $(@D)
+	$(WAYLAND_SCANNER) client-header $< $@
+
+$(VP_C): $(VIEWPORTER_XML)
+	@mkdir -p $(@D)
+	$(WAYLAND_SCANNER) private-code $< $@
+
+$(VP_O): $(VP_C) $(VP_H)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Wno-pedantic -c -o $@ $<
+
+$(FS_H): $(FSCALE_XML)
+	@mkdir -p $(@D)
+	$(WAYLAND_SCANNER) client-header $< $@
+
+$(FS_C): $(FSCALE_XML)
+	@mkdir -p $(@D)
+	$(WAYLAND_SCANNER) private-code $< $@
+
+$(FS_O): $(FS_C) $(FS_H)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Wno-pedantic -c -o $@ $<
+
 $(B)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(B)/main.o $(B)/ui.o $(B)/inhibit.o: $(PROTO_H)
-$(B)/main.o $(B)/ui.o $(B)/inhibit.o: override CFLAGS += $(UI_CFLAGS) -Wno-pedantic
+$(B)/main.o $(B)/ui.o $(B)/inhibit.o $(B)/hidpi.o: $(PROTO_H) $(VP_H) $(FS_H)
+$(B)/main.o $(B)/ui.o $(B)/inhibit.o $(B)/hidpi.o: override CFLAGS += $(UI_CFLAGS) -Wno-pedantic
 
 $(B)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(LIBTAM)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(LIBTAM) $(UI_LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(LIBTAM) $(UI_LIBS) -lm
 
 $(B)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
 	@mkdir -p $(@D)
