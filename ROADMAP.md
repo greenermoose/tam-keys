@@ -53,7 +53,7 @@ Fred decided these on 2026-11-27:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.2.0** | Ta interface preview with `make UI=Ta` and a [parity checklist](plans/P05-ta-parity.md) | Implemented. Desktop trial pending. |
+| **0.2.0** | Ta interface preview with `make UI=Ta` and a [parity checklist](plans/P05-ta-parity.md) | Desktop parity trial passed (2026-11-28). |
 | **0.2.1** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
 | **0.2.2** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
 

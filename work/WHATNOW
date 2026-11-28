@@ -16,15 +16,14 @@ STATE
 
 NEXT
 
-  1. After Fred’s desktop trial in plans/P05-ta-parity.md, address
-     findings and switch the default when parity is accepted.
+  1. Switch the default to Ta using the completed parity evidence in
+     plans/P05-ta-parity.md.
   2. The physical keyboard board is 0.2.1. The chord preview is 0.2.2.
 
 WAITING FOR FRED
 
-  Functional parity checks passed across Fred's trial and isolated
-  checks. Physical-output appearance is the remaining desktop check
-  in plans/P05-ta-parity.md.
+  Nothing. Fred confirmed the text and scrollbars looked good on his
+  physical displays.
 
 WATCH OUT
 

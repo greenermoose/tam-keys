@@ -1,7 +1,7 @@
 # P05 · tam-keys on tam-atom (Ta)
 
-**Status** 0.2.0 Ta functional parity checks passed. Physical-output
-appearance is the remaining desktop check.
+**Status** 0.2.0 Ta parity trial passed. Fred verified the physical
+display appearance on 2026-11-28. The default switch is the next slice.
 
 Build with `make UI=Ta` and run `build/atom/tam-keys`. Plain `make` builds
 the EFL app. Each row uses EFL 0.1.9 as the baseline. Try the desktop
@@ -35,7 +35,7 @@ on isolated tam-pane at 1× and 1.25×.
 
 ## Parity checklist
 
-| EFL 0.1.9 feature | Ta preview evidence and remaining check |
+| EFL 0.1.9 feature | Ta preview evidence |
 | --- | --- |
 | Open Shortcuts or Text Macros with `--section` | Both sections mapped and auto-closed on headless tam-pane at 1× and 1.25×. |
 | Live shortcut source and unavailable state | Headless startup exercised live IPC. Offscreen, Ctrl+U transitioned from live results to zero results and back. The empty Availability view reported that no bindings were available. |
@@ -57,7 +57,7 @@ on isolated tam-pane at 1× and 1.25×.
 | Delete a macro | Fred verified cancel and confirmation. Offscreen tests also cover stale-write rejection. |
 | Browsing key bindings and focus | Offscreen checks exercised Ctrl+1/2/F/U/C/Q/N, slash, Meta+Backspace, Enter, list navigation, and Escape in search, Availability, and the macro editor. |
 | Keyboard scrolling in details and availability | Offscreen checks exercised Tab to the inspector, Page Down and Home there, and Page Down, End, and Home in Availability at 1× and 1.25×. |
-| Fractional scale | A mapped Ta window moved 1× → 1.25× → 1× on isolated outputs and kept correct pane heights and padding. Physical-output sharpness and appearance remain Fred's check. |
+| Fractional scale | A mapped Ta window moved 1× → 1.25× → 1× on isolated outputs and kept correct pane heights and padding. Fred confirmed that text and scrollbars looked good on his physical displays. |
 | CLI help, version, print, records, and timed close | Shared CLI. Both builds report 0.2.0 and agree on fixture print and records. Headless tests exercise timed close. |
 
 The default EFL suite includes its original fractional-scale regression.

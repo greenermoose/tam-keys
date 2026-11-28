@@ -20,6 +20,7 @@ GUIDANCE
   Fred: "That all worked"
   Fred: "All works well."
   Fred: "How much of this can you do yourself? This is getting tedious."
+  Fred: "They already look good in my trial."
 
 DONE
 
@@ -49,6 +50,7 @@ DONE
   - Automated the remaining functional checks at 1x and 1.25x.
     Headless output moves preserved pane geometry in both directions.
     The startup and RSS comparison is in the parity checklist.
+  - Fred confirmed the physical-display appearance. Ta parity passed.
 
 FAILED
 
@@ -56,5 +58,4 @@ FAILED
 
 HANDOFF
 
-  Functional checks passed. Physical-output appearance remains open
-  before Fred accepts parity.
+  The Ta parity trial is complete. Switch the default in the next slice.
