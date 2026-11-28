@@ -3,7 +3,7 @@
 `tam-keys` is Tamlinux's graphical Keybinding Explorer and Text Macro
 Manager, written in C17 with EFL (Elementary) and `libtam`.
 
-- **Current version:** `0.1.3` (branch `dev`)
+- **Current version:** `0.1.4` (branch `dev`)
 - **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02–PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -41,6 +41,7 @@ Fred decided these on 2026-11-27:
 | **0.1.1** | Fix `Esc` closing across all focus states (`elm_object_event_callback_add` + `elm_entry` `aborted`), fix stacked view layout, card/window padding, left-aligned labels, scrollers, and native Wayland fractional-scale HiDPI rendering (`wp_fractional_scale_v1` + `wp_viewporter`) | Done (2026-11-27) |
 | **0.1.2** | Default to Wayland SHM (`ELM_ACCEL=none`) and `ELM_DISPLAY=wl` when `WAYLAND_DISPLAY` is set to eliminate unnecessary EGL/DRM and X11 probes | Done (2026-11-27) |
 | **0.1.3** | Default `EVAS_WAYLAND_SHM_DISABLE_DMABUF=1` so `ecore_wl2` skips the legacy `libdrm_intel` `i915` ioctl probe on Wayland SHM | Done (2026-11-27) |
+| **0.1.4** | Call `efreet_cache_disable()` before `elm_init()` so `tam-keys` does not spawn `efreetd` (eliminating its `SO_REUSEPORT` stderr error) | Done (2026-11-27) |
 
 ### Phase PH02: Physical keyboard board and chord composer view (0.2.x) — [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md)
 

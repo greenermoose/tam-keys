@@ -10,6 +10,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
 #include "tam_keys_ui.h"
+#include <Efreet.h>
 #include <Elementary.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -1921,6 +1922,9 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	setenv("EVAS_WAYLAND_SHM_DISABLE_DMABUF", "1", 0);
 	if (getenv("WAYLAND_DISPLAY"))
 		setenv("ELM_DISPLAY", "wl", 0);
+
+	/* tam-keys does not use XDG desktop/icon caches; skip spawning efreetd. */
+	efreet_cache_disable();
 
 	elm_init(argc, argv);
 	elm_policy_set(ELM_POLICY_QUIT, ELM_POLICY_QUIT_LAST_WINDOW_CLOSED);
