@@ -14,6 +14,8 @@ GUIDANCE
   Fred: "But scrolling the available table glitches. I can only click
   the scroll control, not drag it. Scrolling on this screen is painful."
   Fred: "Works."
+  Fred: "Let's work through the Ta parity checklists now"
+  Fred: "Everything passes"
 
 DONE
 
@@ -31,6 +33,8 @@ DONE
   - Updated the trial to tam-atom 0.3.4 after Fred reported drag lag.
     The drag regression and both full suites passed. Fred verified
     Availability table scrolling on the desktop.
+  - Fred verified the desktop browsing batch: search, combined filters,
+    sorting, counts, reset, inspector selection and divider resizing.
 
 FAILED
 

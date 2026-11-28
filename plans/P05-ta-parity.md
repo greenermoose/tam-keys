@@ -38,12 +38,12 @@ on isolated tam-pane at 1× and 1.25×.
 | --- | --- |
 | Open Shortcuts or Text Macros with `--section` | Both sections mapped and auto-closed on headless tam-pane at 1× and 1.25×. |
 | Live shortcut source and unavailable state | Headless startup exercised live IPC and an empty binding fixture. Check the empty presentation and reload on the desktop. |
-| Search shortcuts with multiple terms | Shared model tests pass. Try search, no results, and clearing the query on the desktop. |
-| Modifier filter | Shared model tests pass. Check the dropdown and combined filters on the desktop. |
-| Group filter | Shared model tests pass. Check the dropdown and combined filters on the desktop. |
-| Sort by action name or key | Shared model tests pass. Check displayed ordering and retained selection on the desktop. |
-| Counts and reset | Check empty, one, and many results. Reset clears search, group, and modifier while preserving sort. |
-| Shortcut list and split inspector | Offscreen regression checks that both browser tabs fill the window vertically. Verify this on the desktop. Check pointer selection, keyboard navigation, divider resize, and retention after filters or refresh. Selecting a row should never dispatch its binding. |
+| Search shortcuts with multiple terms | Fred verified multi-term search, no results, and clearing the query on the desktop. Shared model tests pass. |
+| Modifier filter | Fred verified combined modifier and group filters on the desktop. Shared model tests pass. |
+| Group filter | Fred verified combined modifier and group filters on the desktop. Shared model tests pass. |
+| Sort by action name or key | Fred verified switching to Key and retaining that sort on reset. Shared model tests pass. Check retained row selection. |
+| Counts and reset | Fred verified result counts, including zero, and reset restoring the full list while preserving sort. |
+| Shortcut list and split inspector | Fred verified pointer and keyboard selection, inspector updates, divider resize, and no shortcut dispatch. Offscreen height regression passes. Check selection retention after filters or refresh. |
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
 | Availability table | Fred verified desktop scrolling after the 0.3.4 refresh. Shared model tests and toolkit label clipping and thumb drag regressions pass. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
 | Try a shortcut and inspect its match | Offscreen tests cover confirmed capture and matching by symbol and code. Check activation, focus loss, and cancellation on the desktop. |
