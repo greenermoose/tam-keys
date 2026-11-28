@@ -46,7 +46,7 @@ on isolated tam-pane at 1× and 1.25×.
 | Shortcut list and split inspector | Fred verified pointer and keyboard selection, inspector updates, divider resize, and no shortcut dispatch. Offscreen height regression passes. Check selection retention after filters or refresh. |
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
 | Availability table | Fred verified desktop scrolling after the 0.3.4 refresh. Shared model tests and toolkit label clipping and thumb drag regressions pass. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
-| Try a shortcut and inspect its match | Offscreen tests cover confirmed capture and matching by symbol and code. Check activation, focus loss, and cancellation on the desktop. |
+| Try a shortcut and inspect its match | Fred verified active inhibition, Meta+K matching without dispatch, Enter to inspect, focus loss and recovery, and Escape cancellation. Offscreen tests cover symbol and code matching. |
 | Macro list and search | Shared macro tests pass. Check description, shortcut, selection, search, and counts on the desktop. |
 | Read-only multiline macro preview | Both a UTF-8 fixture and empty macros mapped and closed headlessly. Fixture stayed byte-identical. Check visible text and selection on the desktop. |
 | Copy command or macro expansion | Wired to the Ta clipboard. Check paste into a second client, text-field selection, and unavailable clipboard feedback. |

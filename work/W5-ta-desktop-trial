@@ -16,6 +16,7 @@ GUIDANCE
   Fred: "Works."
   Fred: "Let's work through the Ta parity checklists now"
   Fred: "Everything passes"
+  Fred: "All worked."
 
 DONE
 
@@ -35,6 +36,8 @@ DONE
     Availability table scrolling on the desktop.
   - Fred verified the desktop browsing batch: search, combined filters,
     sorting, counts, reset, inspector selection and divider resizing.
+  - Fred verified shortcut inhibition, matching and inspection, focus
+    loss and recovery, and cancellation on the desktop.
 
 FAILED
 
