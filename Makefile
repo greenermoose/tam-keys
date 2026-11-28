@@ -2,7 +2,7 @@
 # Plain Make; no other build system.
 #
 #   make            build build/tam-keys
-#   make UI=Ta      build the Ta browsing preview in build/atom
+#   make UI=Ta      build the Ta interface in build/atom
 #   make test       unit tests and headless tam-pane checks
 #   make sanitize   build unit tests in build/sanitize with ASan and UBSan
 #   make install    install to PREFIX (default $HOME/.local)
@@ -44,6 +44,7 @@ CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c
 CORE_OBJS = $(patsubst src/%.c,$(OUT)/%.o,$(CORE_SRCS))
 
 ifeq ($(UI),Ta)
+TAM_MACRO ?= $(or $(abspath $(wildcard ../tamlinux/src/commands/tam-macro/tam-macro)),tam-macro)
 ATOM_DIR ?= ../tam-atom
 ATOM_BUILD ?= $(ATOM_DIR)/build
 ATOM_LIB = $(ATOM_BUILD)/libatom.a
@@ -153,7 +154,14 @@ $(OUT)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM)
 
 ifeq ($(UI),Ta)
-test: $(OUT)/tam-keys $(TEST_BINS)
+$(OUT)/tests/test_atom_workflows: tests/test_atom_workflows.c src/ui_atom.c $(CORE_OBJS) $(ATOM_LIB) $(ATOM_VERSION_H) $(LIBTAM) Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -I$(ATOM_DIR)/include -I$(ATOM_BUILD)/include $(LDFLAGS) \
+		-o $@ $< $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM) -lm
+
+test: $(OUT)/tam-keys $(TEST_BINS) $(OUT)/tests/test_atom_workflows
+	@sh tests/test_atom_workflows.sh "$(OUT)/tests/test_atom_workflows" \
+		"$(TAM_MACRO)"
 	@for t in $(TEST_BINS); do echo "Running $$t..."; "$$t" || exit 1; done
 	@sh tests/test_atom_headless.sh "$(OUT)/tam-keys"
 else

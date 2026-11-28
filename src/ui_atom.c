@@ -5,11 +5,12 @@
 #include "tam_keys.h"
 #include "tam_keys_ui.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum view { SHORTCUTS, MACROS, AVAILABILITY };
+enum view { SHORTCUTS, MACROS, AVAILABILITY, CAPTURE };
 
 struct browser {
 	atom_widget *search;
@@ -21,7 +22,7 @@ struct browser {
 
 struct app {
 	atom_widget *win;
-	atom_widget *views[3];
+	atom_widget *views[4];
 	atom_widget *tabs[2];
 	atom_widget *status;
 	enum view view;
@@ -33,7 +34,16 @@ struct app {
 	size_t nrows, nfiltered;
 	tk_macro_t *all_macros, *filtered_macros;
 	size_t nmacros, nfiltered_macros;
-	bool bindings_available, updating;
+	char *expected_macros;
+	bool bindings_available, updating, editing;
+	atom_widget *draft_key, *draft_description, *draft_text, *draft_error, *key_status;
+	char original_key[TK_MAX_KEY], delete_key[TK_MAX_KEY];
+
+	bool recording, capture_requested, has_match;
+	uint32_t recorded_code;
+	char recorded_key[TK_MAX_KEY];
+	tk_row_t matched;
+	atom_widget *capture_content, *capture_status, *capture_message, *capture_details, *inspect;
 };
 
 static const char *const mods[] = { "All", "Meta", "Meta + Alt", "Meta + Ctrl", "Meta + Shift" };
@@ -115,6 +125,18 @@ static atom_widget *new_detail(struct browser *b)
 	return b->detail;
 }
 
+static void render_shortcut(atom_widget *detail, const tk_row_t *r);
+static void macro_details(atom_widget *w, void *data);
+static void reload(atom_widget *w, void *data);
+static void show_view(struct app *app, enum view view);
+static void start_recording(atom_widget *w, void *data);
+
+static bool same_binding(const tk_row_t *a, const tk_row_t *b)
+{
+	return a->modmask == b->modmask && strcmp(a->key, b->key) == 0 &&
+		strcmp(a->dispatcher, b->dispatcher) == 0 && strcmp(a->arg, b->arg) == 0;
+}
+
 static void shortcut_details(atom_widget *w, void *data)
 {
 	(void)w;
@@ -129,6 +151,11 @@ static void shortcut_details(atom_widget *w, void *data)
 		return;
 	}
 
+	render_shortcut(detail, r);
+}
+
+static void render_shortcut(atom_widget *detail, const tk_row_t *r)
+{
 	atom_widget *tags = atom_box_add(detail, ATOM_HORIZONTAL);
 	atom_box_padding_set(tags, 0);
 	label(tags, r->group, "pill", false);
@@ -150,11 +177,187 @@ static void shortcut_details(atom_widget *w, void *data)
 	free(resolved);
 }
 
+static void macro_key_changed(atom_widget *w, void *data)
+{
+	struct app *app = data;
+	char key[TK_MAX_KEY], conflict[TK_MAX_FIELD];
+	tk_macro_key_identity(atom_entry_text_get(w), key, sizeof(key));
+	const char *status = *key ? "Available" : "Enter a key";
+	char detail[TK_MAX_FIELD + 16];
+	if (tk_macro_conflict(app->rows, app->nrows, key, conflict, sizeof(conflict))) {
+		snprintf(detail, sizeof(detail), "Replaces: %s", conflict);
+		status = detail;
+	} else {
+		for (size_t i = 0; i < app->nmacros; i++) {
+			if (strcmp(app->all_macros[i].key, key) == 0 &&
+			    strcmp(app->original_key, key) != 0) {
+				status = "Assigned: saving will replace this macro";
+				break;
+			}
+		}
+	}
+	atom_label_text_set(app->key_status, status);
+}
+
+static void close_editor(struct app *app)
+{
+	app->editing = false;
+	app->original_key[0] = '\0';
+	atom_disabled_set(app->macros.search, false);
+	atom_disabled_set(app->macros.list, false);
+	macro_details(NULL, app);
+}
+
+static void cancel_editor(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	close_editor(app);
+	atom_focus(app->macros.list);
+}
+
+static bool write_macros(struct app *app, const char *original, const tk_macro_t *item,
+	char *error, size_t error_size)
+{
+	if (!app->expected_macros) {
+		snprintf(error, error_size, "Could not read the macro snapshot. Reload and try again.");
+		return false;
+	}
+	tk_macro_t *updated = calloc(app->nmacros + 1, sizeof(*updated));
+	if (!updated) {
+		snprintf(error, error_size, "Out of memory saving macros.");
+		return false;
+	}
+	size_t count = 0;
+	for (size_t i = 0; i < app->nmacros; i++) {
+		const tk_macro_t *old = &app->all_macros[i];
+		if (strcmp(old->key, original) != 0 && (!item || strcmp(old->key, item->key) != 0))
+			updated[count++] = *old;
+	}
+	if (item)
+		updated[count++] = *item;
+	bool saved = tk_backend_save_macros(updated, count, app->expected_macros, error, error_size);
+	free(updated);
+	return saved;
+}
+
+static void save_macro(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	tk_macro_t item = {0};
+	tk_macro_key_identity(atom_entry_text_get(app->draft_key), item.key, sizeof(item.key));
+	item.text = (char *)atom_entry_text_get(app->draft_text);
+	const char *description = atom_entry_text_get(app->draft_description);
+	while (isspace((unsigned char)*description))
+		description++;
+	size_t len = strlen(description);
+	while (len && isspace((unsigned char)description[len - 1]))
+		len--;
+	char error[TK_MAX_FIELD];
+	if (len >= sizeof(item.description)) {
+		atom_label_text_set(app->draft_error, "Description is too long.");
+		return;
+	}
+	memcpy(item.description, description, len);
+	if (!tk_validate_macro(item.key, item.text, error, sizeof(error)) ||
+	    !write_macros(app, app->original_key, &item, error, sizeof(error))) {
+		atom_label_text_set(app->draft_error, error);
+		return;
+	}
+	close_editor(app);
+	reload(NULL, app);
+	for (size_t i = 0; i < app->nfiltered_macros; i++) {
+		if (strcmp(app->filtered_macros[i].key, item.key) == 0) {
+			atom_list_selected_set(app->macros.list, i);
+			break;
+		}
+	}
+	atom_focus(app->macros.list);
+}
+
+static void open_editor(struct app *app, const tk_macro_t *macro)
+{
+	if (app->editing || app->view != MACROS)
+		return;
+	app->editing = true;
+	snprintf(app->original_key, sizeof(app->original_key), "%s", macro ? macro->key : "");
+	atom_disabled_set(app->macros.search, true);
+	atom_disabled_set(app->macros.list, true);
+	app->preview = NULL;
+	atom_widget *detail = new_detail(&app->macros);
+	label(detail, macro ? "Edit text macro" : "New text macro", "heading", false);
+	label(detail, "Final key (Meta + Alt)", NULL, false);
+	app->draft_key = atom_entry_add(detail);
+	button(detail, "Record key", start_recording, app);
+	app->key_status = label(detail, "", "muted", true);
+	label(detail, "Description", NULL, false);
+	app->draft_description = atom_entry_add(detail);
+	label(detail, "Text expansion", NULL, false);
+	app->draft_text = atom_text_view_add(detail);
+	atom_min_size(app->draft_text, 0, 180);
+	app->draft_error = label(detail, "", "danger", true);
+	atom_widget *actions = atom_box_add(detail, ATOM_HORIZONTAL);
+	atom_widget *save = button(actions, "Save", save_macro, app);
+	button(actions, "Cancel", cancel_editor, app);
+	atom_on(app->draft_key, ATOM_CHANGED, macro_key_changed, app);
+
+	if (macro && (atom_entry_text_set(app->draft_key, macro->key) != 0 ||
+	    atom_entry_text_set(app->draft_description, macro->description) != 0 ||
+	    atom_entry_text_set(app->draft_text, macro->text) != 0)) {
+		atom_label_text_set(app->draft_error, "Unable to load the complete macro.");
+		atom_disabled_set(save, true);
+	}
+	macro_key_changed(app->draft_key, app);
+	atom_focus(app->draft_key);
+}
+
+static void new_macro(atom_widget *w, void *data)
+{
+	(void)w;
+	open_editor(data, NULL);
+}
+
+static void edit_macro(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	const tk_macro_t *macro = selected_macro(app);
+	if (macro)
+		open_editor(app, macro);
+}
+
+static void delete_confirmed(atom_widget *owner, bool accepted, void *data)
+{
+	(void)owner;
+	struct app *app = data;
+	if (!accepted)
+		return;
+	char error[TK_MAX_FIELD];
+	if (write_macros(app, app->delete_key, NULL, error, sizeof(error)))
+		reload(NULL, app);
+	else
+		atom_label_text_set(app->status, error);
+}
+
+static void delete_macro(atom_widget *w, void *data)
+{
+	struct app *app = data;
+	const tk_macro_t *macro = selected_macro(app);
+	if (!macro)
+		return;
+	snprintf(app->delete_key, sizeof(app->delete_key), "%s", macro->key);
+	char prompt[TK_MAX_KEY + 48];
+	snprintf(prompt, sizeof(prompt), "Delete the text macro on Meta + Alt + %s?", macro->key);
+	if (atom_confirm(w, "Delete text macro", prompt, "Delete", delete_confirmed, app) != 0)
+		atom_label_text_set(app->status, "Unable to open delete confirmation.");
+}
+
 static void macro_details(atom_widget *w, void *data)
 {
 	(void)w;
 	struct app *app = data;
-	if (app->updating)
+	if (app->updating || app->editing)
 		return;
 	atom_label_text_set(app->status, "");
 	atom_widget *detail = new_detail(&app->macros);
@@ -184,7 +387,10 @@ static void macro_details(atom_widget *w, void *data)
 	atom_entry_editable_set(app->preview, false);
 	if (atom_entry_text_set(app->preview, text) != 0)
 		label(detail, "Unable to display this snippet", "danger", true);
-	button(detail, "Copy to Clipboard", copy_selected, app);
+	atom_widget *actions = atom_box_add(detail, ATOM_HORIZONTAL);
+	button(actions, "Copy to Clipboard", copy_selected, app);
+	button(actions, "Edit", edit_macro, app);
+	button(actions, "Delete", delete_macro, app);
 }
 
 struct row_widgets { atom_widget *title, *combo; };
@@ -278,10 +484,7 @@ static void filter_shortcuts(atom_widget *w, void *data)
 		sort < COUNT(sorts) ? sort_values[sort] : "name", &results);
 	size_t selected = 0;
 	for (size_t i = 0; old && i < n; i++) {
-		if (old->modmask == results[i].modmask &&
-		    strcmp(old->key, results[i].key) == 0 &&
-		    strcmp(old->dispatcher, results[i].dispatcher) == 0 &&
-		    strcmp(old->arg, results[i].arg) == 0) {
+		if (same_binding(old, &results[i])) {
 			selected = i;
 			break;
 		}
@@ -330,6 +533,167 @@ static void reset_filters(atom_widget *w, void *data)
 	app->updating = false;
 	filter_shortcuts(w, data);
 	atom_focus(app->shortcuts.search);
+}
+
+static void capture_status(atom_widget *w, void *data)
+{
+	struct app *app = data;
+	if (app->view != CAPTURE)
+		return;
+	bool active = atom_win_shortcuts_inhibit_active(w);
+	if (!active) {
+		app->recorded_key[0] = '\0';
+		app->recorded_code = 0;
+	}
+	atom_label_text_set(app->capture_status, active ? "Shortcut inhibition active" :
+		app->capture_requested ? "Shortcut inhibition pending. Shortcuts may still run." :
+		"Shortcut inhibition unavailable. Shortcuts may still run.");
+	if (!active && app->recording)
+		atom_label_text_set(app->capture_message, "Waiting for shortcut inhibition.");
+	else if (active && app->recording)
+		atom_label_text_set(app->capture_message, "Press and release the final key.");
+}
+
+static void stop_capture(struct app *app)
+{
+	enum view target = app->recording ? MACROS : SHORTCUTS;
+	app->recorded_key[0] = '\0';
+	app->recorded_code = 0;
+	app->recording = false;
+	show_view(app, target);
+	atom_win_inhibit_shortcuts(app->win, false);
+}
+
+static void cancel_capture(atom_widget *w, void *data)
+{
+	(void)w;
+	stop_capture(data);
+}
+
+static void inspect_capture(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	if (!app->has_match)
+		return;
+	stop_capture(app);
+	reset_filters(NULL, app);
+	for (size_t i = 0; i < app->nfiltered; i++) {
+		if (same_binding(&app->matched, &app->filtered[i])) {
+			atom_list_selected_set(app->shortcuts.list, i);
+			break;
+		}
+	}
+	atom_focus(app->shortcuts.list);
+}
+
+static void begin_capture(struct app *app, bool recording)
+{
+	app->recording = recording;
+	app->has_match = false;
+	app->capture_requested = false;
+	app->recorded_key[0] = '\0';
+	app->recorded_code = 0;
+	atom_del(app->capture_content);
+	atom_widget *content = atom_box_add(app->views[CAPTURE], ATOM_VERTICAL);
+	app->capture_content = content;
+	label(content, recording ? "Record macro key" : "Try a shortcut", "heading", false);
+	app->capture_status = label(content, "", "accent", true);
+	app->capture_message = label(content, recording ?
+		"Meta + Alt is added automatically. Escape can be assigned." :
+		"Press a chord to see its assigned action.", NULL, true);
+	atom_widget *actions = atom_box_add(content, ATOM_HORIZONTAL);
+	atom_widget *back = button(actions, recording ? "Cancel recording" : "Back",
+		cancel_capture, app);
+	app->inspect = button(actions, "Inspect in list", inspect_capture, app);
+	atom_visible_set(app->inspect, !recording);
+	atom_disabled_set(app->inspect, true);
+	atom_widget *scroll = atom_scroller_add(content);
+	atom_expand(scroll, 1, 1);
+	app->capture_details = atom_box_add(scroll, ATOM_VERTICAL);
+	show_view(app, CAPTURE);
+	atom_focus(back);
+	app->capture_requested = atom_win_inhibit_shortcuts(app->win, true) == 0;
+	capture_status(app->win, app);
+}
+
+static void start_recording(atom_widget *w, void *data)
+{
+	(void)w;
+	begin_capture(data, true);
+}
+
+static void try_shortcut(atom_widget *w, void *data)
+{
+	(void)w;
+	begin_capture(data, false);
+}
+
+static uint32_t capture_mask(unsigned modifiers)
+{
+	return ((modifiers & ATOM_MOD_META) ? 64u : 0) | ((modifiers & ATOM_MOD_ALT) ? 8u : 0) |
+		((modifiers & ATOM_MOD_CTRL) ? 4u : 0) | ((modifiers & ATOM_MOD_SHIFT) ? 1u : 0);
+}
+
+static void match_capture(struct app *app, uint32_t mask, const char *symbol, uint32_t native_code)
+{
+	char combo[TK_MAX_FIELD], physical[TK_MAX_KEY];
+	snprintf(physical, sizeof(physical), "code:%u", native_code);
+	tk_combo_text(mask, symbol && *symbol ? symbol : physical, combo, sizeof(combo));
+	atom_label_text_set(app->capture_message, combo);
+	tk_row_t *matches = NULL;
+	app->has_match = tk_captured_bindings(app->rows, app->nrows, mask,
+		symbol, native_code, &matches) > 0;
+	atom_widget *scroll = atom_parent(app->capture_details);
+	atom_del(app->capture_details);
+	app->capture_details = atom_box_add(scroll, ATOM_VERTICAL);
+	atom_scroller_region_show(scroll, 0, 0, 1, 1);
+	atom_disabled_set(app->inspect, !app->has_match);
+	if (app->has_match) {
+		app->matched = matches[0];
+		render_shortcut(app->capture_details, &app->matched);
+	} else {
+		label(app->capture_details, app->bindings_available ?
+			"No action assigned" : "No bindings available from the compositor", "muted", true);
+	}
+	free(matches);
+}
+
+static bool capture_key(struct app *app, bool active, uint32_t code, unsigned modifiers,
+	const char *symbol, bool pressed)
+{
+	if (pressed && code == ATOM_KEY_ESC && (!active || !app->recording)) {
+		stop_capture(app);
+		return true;
+	}
+	if (!active || atom_key_is_modifier(code))
+		return true;
+	if (app->recording) {
+		if (pressed && !app->recorded_code) {
+			char key[TK_MAX_KEY], error[TK_MAX_FIELD];
+			if (modifiers & ATOM_MOD_SHIFT)
+				snprintf(key, sizeof(key), "CODE:%u", code + 8);
+			else
+				tk_macro_key_identity(symbol, key, sizeof(key));
+			if (!tk_validate_macro(key, "x", error, sizeof(error))) {
+				atom_label_text_set(app->capture_message, error);
+				return true;
+			}
+			snprintf(app->recorded_key, sizeof(app->recorded_key), "%s", key);
+			app->recorded_code = code;
+			atom_label_text_set(app->capture_message, "Release the recorded key.");
+		} else if (!pressed && app->recorded_code == code && code != 0) {
+			if (atom_entry_text_set(app->draft_key, app->recorded_key) != 0)
+				atom_label_text_set(app->draft_error, "Could not set the recorded key.");
+			stop_capture(app);
+		}
+	} else if (pressed) {
+		if (app->has_match && (code == ATOM_KEY_ENTER || code == ATOM_KEY_KPENTER))
+			inspect_capture(NULL, app);
+		else
+			match_capture(app, capture_mask(modifiers), symbol, code + 8);
+	}
+	return true;
 }
 
 static void cell(atom_widget *table, size_t col, size_t row,
@@ -387,11 +751,16 @@ static void reload(atom_widget *w, void *data)
 {
 	struct app *app = data;
 	free(app->rows);
-	tk_macros_free(app->all_macros, app->nmacros);
 	app->bindings_available = tk_backend_load_rows(false, &app->rows, &app->nrows);
-	app->nmacros = tk_backend_load_macros(&app->all_macros, NULL);
 	filter_shortcuts(w, data);
-	filter_macros(w, data);
+	if (!app->editing) {
+		tk_macros_free(app->all_macros, app->nmacros);
+		free(app->expected_macros);
+		app->nmacros = tk_backend_load_macros(&app->all_macros, &app->expected_macros);
+		filter_macros(w, data);
+	} else {
+		macro_key_changed(app->draft_key, app);
+	}
 	if (app->view == AVAILABILITY)
 		availability(app);
 }
@@ -404,22 +773,30 @@ static void show_view(struct app *app, enum view view)
 	atom_style(app->tabs[0], view == MACROS ? "flat" : "accent");
 	atom_style(app->tabs[1], view == MACROS ? "accent" : "flat");
 	atom_label_text_set(app->status, "");
-	if (view == AVAILABILITY)
+	if (view == AVAILABILITY) {
 		availability(app);
-	else
-		atom_focus(view == MACROS ? app->macros.search : app->shortcuts.search);
+		atom_focus(app->availability_scroll);
+	} else if (view == MACROS) {
+		atom_focus(app->editing ? app->draft_key : app->macros.search);
+	} else if (view == SHORTCUTS) {
+		atom_focus(app->shortcuts.search);
+	}
 }
 
 static void show_shortcuts(atom_widget *w, void *data)
 {
 	(void)w;
-	show_view(data, SHORTCUTS);
+	struct app *app = data;
+	if (app->view != CAPTURE)
+		show_view(app, SHORTCUTS);
 }
 
 static void show_macros(atom_widget *w, void *data)
 {
 	(void)w;
-	show_view(data, MACROS);
+	struct app *app = data;
+	if (app->view != CAPTURE)
+		show_view(app, MACROS);
 }
 
 static void show_availability(atom_widget *w, void *data)
@@ -434,6 +811,8 @@ static void focus_search(atom_widget *w, void *data)
 	struct app *app = data;
 	if (app->view == AVAILABILITY)
 		show_view(app, SHORTCUTS);
+	else if (app->view == MACROS && app->editing)
+		atom_focus(app->draft_key);
 	else
 		atom_focus(app->view == MACROS ? app->macros.search : app->shortcuts.search);
 }
@@ -448,7 +827,9 @@ static void focus_list(atom_widget *w, void *data)
 static void close_window(atom_widget *w, void *data)
 {
 	(void)w;
-	(void)data;
+	struct app *app = data;
+	if (app->view == CAPTURE)
+		stop_capture(app);
 	atom_quit(0);
 }
 
@@ -458,6 +839,8 @@ static void escape(atom_widget *w, void *data)
 	atom_widget *search = app->view == MACROS ? app->macros.search : app->shortcuts.search;
 	if (app->view == AVAILABILITY)
 		show_view(app, SHORTCUTS);
+	else if (app->view == MACROS && app->editing)
+		cancel_editor(w, data);
 	else if (*atom_entry_text_get(search))
 		atom_entry_text_set(search, "");
 	else
@@ -468,7 +851,15 @@ static bool browse_keys(atom_widget *win, uint32_t code, unsigned modifiers,
 	const char *keysym, bool pressed, void *data)
 {
 	struct app *app = data;
-	if (!pressed || atom_focused(app->shortcuts.search) ||
+	if (app->view == CAPTURE) {
+		char base[64];
+		const char *symbol = app->recording ? keysym :
+			atom_win_base_keysym_name(win, code, base, sizeof(base)) == 0 ? base : NULL;
+		return capture_key(app, atom_win_shortcuts_inhibit_active(win), code,
+			modifiers, symbol, pressed);
+	}
+	if (!pressed || (app->view == MACROS && app->editing) ||
+	    atom_focused(app->shortcuts.search) ||
 	    atom_focused(app->macros.search) || atom_focused(app->preview))
 		return false;
 	if (modifiers == ATOM_MOD_CTRL && code == ATOM_KEY_C) {
@@ -520,7 +911,7 @@ static void build_window(struct app *app)
 {
 	atom_widget *root = atom_box_add(app->win, ATOM_VERTICAL);
 	atom_widget *header = atom_box_add(root, ATOM_HORIZONTAL);
-	label(header, "Keybindings · Browsing preview", "heading", false);
+	label(header, "Keybindings", "heading", false);
 	app->tabs[0] = button(header, "Shortcuts", show_shortcuts, app);
 	app->tabs[1] = button(header, "Text Macros", show_macros, app);
 	app->status = label(header, "", "muted", false);
@@ -534,6 +925,7 @@ static void build_window(struct app *app)
 	atom_widget *search = atom_box_add(app->views[SHORTCUTS], ATOM_HORIZONTAL);
 	search_add(search, &app->shortcuts, "Search shortcuts", filter_shortcuts, app);
 	button(search, "Availability table", show_availability, app);
+	button(search, "Try a shortcut", try_shortcut, app);
 	atom_widget *filters = atom_box_add(app->views[SHORTCUTS], ATOM_HORIZONTAL);
 	app->mods = filter_add(filters, "Modifiers", mods, COUNT(mods), app);
 	app->groups = filter_add(filters, "Group", groups, COUNT(groups), app);
@@ -541,9 +933,11 @@ static void build_window(struct app *app)
 	app->reset = button(filters, "Reset filters", reset_filters, app);
 	app->shortcuts.count = label(filters, "", "muted", false);
 	split_add(app->views[SHORTCUTS], &app->shortcuts, fill_shortcut, shortcut_details, app);
+	atom_scroller_keyboard_set(app->shortcuts.scroller, true);
 
 	search = atom_box_add(app->views[MACROS], ATOM_HORIZONTAL);
 	search_add(search, &app->macros, "Search text macros", filter_macros, app);
+	button(search, "New macro", new_macro, app);
 	app->macros.count = label(search, "", "muted", false);
 	split_add(app->views[MACROS], &app->macros, fill_macro, macro_details, app);
 
@@ -553,6 +947,7 @@ static void build_window(struct app *app)
 	app->availability_scroll = atom_scroller_add(app->views[AVAILABILITY]);
 	atom_scroller_policy_set(app->availability_scroll, ATOM_SCROLL_AUTO, ATOM_SCROLL_AUTO);
 	atom_expand(app->availability_scroll, 1, 1);
+	atom_scroller_keyboard_set(app->availability_scroll, true);
 
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_1, show_shortcuts, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_2, show_macros, app);
@@ -561,13 +956,15 @@ static void build_window(struct app *app)
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_Q, close_window, app);
 	atom_win_key(app->win, ATOM_MOD_META, ATOM_KEY_BACKSPACE, close_window, app);
 	atom_win_key(app->win, 0, ATOM_KEY_ESC, escape, app);
+	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_N, new_macro, app);
 	atom_win_key_filter_set(app->win, browse_keys, app);
+	atom_on(app->win, ATOM_SHORTCUTS_INHIBIT_CHANGED, capture_status, app);
+	atom_on(app->win, ATOM_CLOSE, close_window, app);
 }
 
 static bool auto_close(void *data)
 {
-	(void)data;
-	atom_quit(0);
+	close_window(NULL, data);
 	return false;
 }
 
@@ -591,7 +988,7 @@ int tk_ui_run(int argc, char **argv, const char *initial_section, int auto_close
 	show_view(&app, initial_section && strcmp(initial_section, "macros") == 0 ?
 		MACROS : SHORTCUTS);
 	if (auto_close_ms > 0 &&
-	    !atom_loop_timer(atom_main_loop(), (uint64_t)auto_close_ms, auto_close, NULL)) {
+	    !atom_loop_timer(atom_main_loop(), (uint64_t)auto_close_ms, auto_close, &app)) {
 		fprintf(stderr, "tam-keys: unable to schedule window close\n");
 		goto done;
 	}
@@ -601,6 +998,7 @@ done:
 	atom_shutdown();
 	free(app.rows);
 	free(app.filtered);
+	free(app.expected_macros);
 	tk_macros_free(app.all_macros, app.nmacros);
 	tk_macros_free(app.filtered_macros, app.nfiltered_macros);
 	return result;

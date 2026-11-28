@@ -3,25 +3,26 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W3
+Updated: 2026-11-28, with W4
 
 STATE
 
   Version 0.2.0 on dev. Plain make builds the full EFL app. The Ta
-  browsing preview builds with make UI=Ta as build/atom/tam-keys.
+  preview builds with make UI=Ta against tam-atom 0.3.1. Capture,
+  macro editing and recording, and keyboard scrolling are wired.
   Headless checks cover both opening sections at 1x and 1.25x.
   The installed EFL 0.1.9 remains Fred's verified desktop build.
 
 NEXT
 
-  1. Finish the Ta functionality in plans/P05-ta-parity.md with the
-     tam-atom P03 work. Switch the default after parity and Fred's trial.
+  1. After Fred’s desktop trial in plans/P05-ta-parity.md, address
+     findings and switch the default when parity is accepted.
   2. The physical keyboard board is 0.2.1. The chord preview is 0.2.2.
 
 WAITING FOR FRED
 
-  Try the Ta browsing preview using the desktop checks in the parity
-  checklist, including the clipboard and changing output scale.
+  Try the Ta preview using the desktop parity checklist, including
+  capture, macro editing, clipboard transfer, and output scale.
 
 WATCH OUT
 

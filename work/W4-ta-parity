@@ -1,0 +1,32 @@
+W4 TA PARITY WORKFLOWS
+
+Date: 2026-11-28
+AI harness: Codex 0.172.0
+AI model: gpt-6.2-sol
+Continues: W3
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-keys"
+  Fred: "Implement the plan."
+
+DONE
+
+  - Added Ta shortcut capture, text macro add/edit/delete and recording,
+    and keyboard scrolling in the inspector and availability table.
+  - Offscreen tests used the real macro writer with temporary files.
+    They covered UTF-8, stale saves and deletes, validation, renaming,
+    draft preservation, and physical key release order.
+  - EFL, Ta, and sanitized Ta suites passed headlessly. The Ta views
+    mapped at 1x and 1.25x. CLI fixture output matched across interfaces.
+    The Ta binary links dynamically to libc and libm only.
+
+FAILED
+
+  - Headless Wayland socket creation was blocked inside the sandbox.
+    The tests passed with access to isolated compositor sockets.
+
+HANDOFF
+
+  - Fred's real-seat trial remains open in the parity checklist.
+    Switch the default after acceptance.

@@ -80,16 +80,17 @@ BUILDING AND RUNNING
   In tam-pane, press Meta + K to launch tam-keys.
 
 
-TA BROWSING PREVIEW
+TA INTERFACE PREVIEW
 
-  Build tam-atom 0.3.0 in the sibling checkout, then run:
+  Build tam-atom 0.3.1 in the sibling checkout, then run:
 
     make UI=Ta
     build/atom/tam-keys
 
   ATOM_DIR and ATOM_BUILD override the toolkit source and build paths.
-  The preview supports browsing and copying shortcuts and text macros.
-  Use the default EFL build for shortcut capture and macro editing.
+  The preview supports shortcut browsing and capture, text macro
+  editing and recording, clipboard copy, and the availability table.
+  Plain make builds the EFL interface.
   plans/P05-ta-parity.md tracks the port and desktop checks.
 
 

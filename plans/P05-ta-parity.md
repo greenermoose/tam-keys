@@ -1,6 +1,6 @@
 # P05 · tam-keys on tam-atom (Ta)
 
-**Status** 0.2.0 browsing preview implemented. Desktop trial pending.
+**Status** 0.2.0 Ta workflows implemented. Fred’s desktop trial is pending.
 
 Build with `make UI=Ta` and run `build/atom/tam-keys`. Plain `make` builds
 the EFL app. Each row uses EFL 0.1.9 as the baseline. Try the desktop
@@ -18,16 +18,16 @@ checks at 1× and fractional scale before switching the default.
 | Shortcut list and split inspector | Check pointer selection, keyboard navigation, divider resize, and retention after filters or refresh. Selecting a row should never dispatch its binding. |
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
 | Availability table | Shared model tests pass. Check available cells, other modifiers, unmodified bindings, scrolling, missing bindings, and Back on the desktop. |
-| Try a shortcut and inspect its match | Pending. Verify inhibitor activation, focus loss, cancellation, and match by symbol and physical key. |
+| Try a shortcut and inspect its match | Offscreen tests cover confirmed capture and matching by symbol and code. Check activation, focus loss, and cancellation on the desktop. |
 | Macro list and search | Shared macro tests pass. Check description, shortcut, selection, search, and counts on the desktop. |
 | Read-only multiline macro preview | Both a UTF-8 fixture and empty macros mapped and closed headlessly. Fixture stayed byte-identical. Check visible text and selection on the desktop. |
 | Copy command or macro expansion | Wired to the Ta clipboard. Check paste into a second client, text-field selection, and unavailable clipboard feedback. |
-| Add and validate a macro | Pending. Verify key conflicts, validation, save/reload, and error recovery. |
-| Edit a macro | Pending. Verify draft preservation, loaded identity, external change detection, and update target. |
-| Record a macro key | Pending. Test inhibition, shifted physical key codes, cancel, and return to the editor. |
-| Delete a macro | Pending. Test confirm, cancel, and failed or stale writes. |
-| Browsing key bindings and focus | Check Ctrl+1/2/F/U/C/Q, slash, Meta+Backspace, Enter, list navigation, and Escape layering. Ctrl+N follows the editor port. |
-| Keyboard scrolling in details and availability | Pending. The preview supports pointer scrolling in these panes. |
+| Add and validate a macro | Offscreen tests save and reload a UTF-8 multiline macro with the real writer. Check conflict and validation feedback on the desktop. |
+| Edit a macro | Offscreen tests cover validation, renaming the original target, stale writes, and draft preservation. Try the editor on the desktop. |
+| Record a macro key | Offscreen tests cover shifted physical codes, release order, dropped inhibition, cancel, and draft preservation. Check real-seat inhibition and Escape recording. |
+| Delete a macro | Offscreen tests cover cancel, deletion, and stale-write rejection. Check the confirmation dialog on the desktop. |
+| Browsing key bindings and focus | Check Ctrl+1/2/F/U/C/Q, slash, Meta+Backspace, Enter, list navigation, and Escape layering. Check Ctrl+N in Text Macros. |
+| Keyboard scrolling in details and availability | Toolkit tests cover focus, page movement, and scroll bounds at 1× and 1.25×. Tab to the panes and check keyboard scrolling on the desktop. |
 | Fractional scale | Headless output configuration and mapping pass at 1× and 1.25×. Check sharpness, scrollbars, and moving between outputs on the desktop. |
 | CLI help, version, print, records, and timed close | Shared CLI. Both builds report 0.2.0 and agree on fixture print and records. Headless tests exercise timed close. |
 
