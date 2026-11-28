@@ -8,12 +8,12 @@ checks at 1× and fractional scale before switching the default.
 
 ## Desktop trial
 
-The trial build pairs tam-keys 0.2.0 with tam-atom 0.3.3 (`3c3e54b`).
+The trial build pairs tam-keys 0.2.0 with tam-atom 0.3.4 (`9c96cb1`).
 It includes the [B5 layout fix](../bugs/B5-ta-content-stops-short.md)
-and tam-atom's fix for labels drawing outside a scroll viewport.
+and tam-atom's fixes for label clipping and slow thumb dragging.
 The pinned `tam-macro` writer comes from Tamlinux `5a7a2d6`.
 The trial binary at `build/ta-trial/atom/tam-keys` has SHA-256
-`0f11b23aa783bf44c6ab6cbe65fa1eaec57a1b814f8921ad8197d9a95ac3a934`.
+`904f5fdfe6fb231bf98a7c38df0c0e1eb72a59a31382a96a9070774d171d5001`.
 The core and macro workflow tests passed. Both sections mapped and closed
 on isolated tam-pane at 1× and 1.25×.
 
@@ -45,7 +45,7 @@ on isolated tam-pane at 1× and 1.25×.
 | Counts and reset | Check empty, one, and many results. Reset clears search, group, and modifier while preserving sort. |
 | Shortcut list and split inspector | Offscreen regression checks that both browser tabs fill the window vertically. Verify this on the desktop. Check pointer selection, keyboard navigation, divider resize, and retention after filters or refresh. Selecting a row should never dispatch its binding. |
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
-| Availability table | Shared model tests and the toolkit's offscreen label clipping regression pass. On the desktop, check that labels stay inside the border when scrolling. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
+| Availability table | Shared model tests and toolkit label clipping and thumb drag regressions pass. On the desktop, drag the thumb from top to bottom and back, scroll with the wheel or touchpad, and check that labels stay inside the border. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
 | Try a shortcut and inspect its match | Offscreen tests cover confirmed capture and matching by symbol and code. Check activation, focus loss, and cancellation on the desktop. |
 | Macro list and search | Shared macro tests pass. Check description, shortcut, selection, search, and counts on the desktop. |
 | Read-only multiline macro preview | Both a UTF-8 fixture and empty macros mapped and closed headlessly. Fixture stayed byte-identical. Check visible text and selection on the desktop. |
