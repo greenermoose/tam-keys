@@ -1912,11 +1912,13 @@ static Eina_Bool on_auto_close_timer(void *data) {
 int tk_ui_run(int argc, char **argv, const char *initial_section,
               int auto_close_ms) {
 	/*
-	 * Prefer Wayland SHM for this flat 2D UI unless overridden by the user:
-	 * avoids unnecessary EGL/DRM driver probes (e.g. legacy i915 ioctl noise)
-	 * and X11 probing while keeping full wp_viewporter HiDPI sharpness.
+	 * Prefer pure Wayland SHM for this flat 2D UI unless overridden by the
+	 * user: avoids unnecessary EGL/DRM and ecore_wl2 dmabuf/libdrm_intel
+	 * probes (legacy i915 ioctl noise) and X11 probing while keeping full
+	 * wp_viewporter HiDPI sharpness.
 	 */
 	setenv("ELM_ACCEL", "none", 0);
+	setenv("EVAS_WAYLAND_SHM_DISABLE_DMABUF", "1", 0);
 	if (getenv("WAYLAND_DISPLAY"))
 		setenv("ELM_DISPLAY", "wl", 0);
 
