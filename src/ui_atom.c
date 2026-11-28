@@ -915,6 +915,9 @@ static void build_window(struct app *app)
 	label(header, "Keybindings", "heading", false);
 	app->tabs[0] = button(header, "Shortcuts", show_shortcuts, app);
 	app->tabs[1] = button(header, "Text Macros", show_macros, app);
+	char vbadge[64];
+	snprintf(vbadge, sizeof(vbadge), "v%s", TK_VERSION);
+	label(header, vbadge, "pill", false);
 	app->status = label(header, "", "muted", false);
 	atom_expand(app->status, 1, 0);
 	button(header, "Close", close_window, app);

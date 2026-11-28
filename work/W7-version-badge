@@ -1,0 +1,30 @@
+W7 VERSION BADGE 0.2.2
+
+Date: 2026-11-28
+AI harness: Cursor 3.32.4
+AI model: composer
+Continues: W6
+
+GUIDANCE
+
+  Fred: "Add a version to tam-keys so I know which version I'm
+  running. Bump it to 0.2.2."
+  Fred: "Implement the plan."
+
+DONE
+
+  - Bumped VERSION from 0.2.1 to 0.2.2.
+  - Added a Ta header pill labelled v + TK_VERSION after the tabs,
+    matching the EFL version pill.
+  - Renumbered PH02: board 0.2.3, chords 0.2.4.
+  - Updated ROADMAP, P02, WHATNOW, and this record.
+  - make install PREFIX=$HOME/.local; tam-keys --version is 0.2.2.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Meta+K should show v0.2.2 in the header. Next product work is the
+  0.2.3 keyboard board, then 0.2.4 chords.

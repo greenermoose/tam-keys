@@ -3,20 +3,19 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W6
+Updated: 2026-11-28, with W7
 
 STATE
 
-  Version 0.2.1 on dev. Plain make builds the Ta app in
-  build/atom/tam-keys. make UI=efl keeps the legacy EFL build.
-  The 0.2.0 Ta parity trial against tam-atom 0.3.4 passed; B5 is
-  Verified. Core, macro workflow and headless 1x and 1.25x checks
-  pass for the Ta default.
+  Version 0.2.2 on dev. Plain make builds the Ta app in
+  build/atom/tam-keys. The Ta header shows a v0.2.2 pill so Meta+K
+  makes the running build obvious. make UI=efl keeps the legacy EFL
+  build (which already had a version pill).
 
 NEXT
 
-  1. The physical keyboard board is 0.2.2.
-  2. The chord preview is 0.2.3.
+  1. The physical keyboard board is 0.2.3.
+  2. The chord preview is 0.2.4.
 
 WAITING FOR FRED
 
