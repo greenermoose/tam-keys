@@ -1,11 +1,11 @@
 # tam-keys roadmap
 
 `tam-keys` is Tamlinux's graphical Keybinding Explorer and Text Macro
-Manager, written in C17 with `libtam`, a default EFL (Elementary) interface,
-and an opt-in tam-atom (Ta) interface.
+Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
+and an opt-in EFL (Elementary) interface.
 
-- **Current version:** `0.2.0` (branch `dev`)
-- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 preview implemented; PH03–PH04 planned).
+- **Current version:** `0.2.1` (branch `dev`)
+- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03–PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -54,8 +54,9 @@ Fred decided these on 2026-11-27:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.2.0** | Ta interface preview with `make UI=Ta` and a [parity checklist](plans/P05-ta-parity.md) | Desktop parity trial passed (2026-11-28). |
-| **0.2.1** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
-| **0.2.2** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
+| **0.2.1** | Default UI is Ta; plain `make` / `make install` build and install `build/atom/tam-keys`; EFL remains `make UI=efl` | Done (2026-11-28). |
+| **0.2.2** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
+| **0.2.3** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
 
 ### Phase PH03: Cross-application keymaps and interactive rebinding (0.3.x) — [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md)
 

@@ -1,0 +1,37 @@
+W6 TA DEFAULT 0.2.1
+
+Date: 2026-11-28
+AI harness: Cursor 3.32.4
+AI model: composer
+Continues: W5
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-keys. Have it run with Ta
+  (tam-atom) not EFL or Quickshell."
+  Fred: "Change the version numbering. Bump the version so I know
+  which version I'm running. Never re-used versions when you make
+  code changes."
+  Fred: "Implement the plan."
+
+DONE
+
+  - Bumped VERSION from 0.2.0 to 0.2.1 so --version is distinct.
+  - Set Makefile UI ?= Ta; plain make builds build/atom/tam-keys.
+  - Kept make UI=efl for the legacy Elementary build.
+  - Renumbered PH02: board 0.2.2, chords 0.2.3.
+  - Updated README, ROADMAP, P02, P05, arch/dependencies, B5
+    (Verified), WHATNOW, and this record.
+  - make test passed (atom workflows, core units, headless 1x/1.25x).
+  - make UI=efl still builds. make install PREFIX=$HOME/.local
+    installs Ta 0.2.1 (libc/libm only at runtime).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Default UI is Ta at 0.2.1. Next product work is the 0.2.2 keyboard
+  board, then 0.2.3 chords. Packaging into Tamlinux is a later
+  candidate include, not this slice.

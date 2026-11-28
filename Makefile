@@ -1,8 +1,8 @@
 # tam-keys: the Tamlinux Keybinding Explorer and Text Macro Manager.
 # Plain Make; no other build system.
 #
-#   make            build build/tam-keys
-#   make UI=Ta      build the Ta interface in build/atom
+#   make            build the Ta interface in build/atom/tam-keys
+#   make UI=efl     build the legacy EFL interface in build/tam-keys
 #   make test       unit tests and headless tam-pane checks
 #   make sanitize   build unit tests in build/sanitize with ASan and UBSan
 #   make install    install to PREFIX (default $HOME/.local)
@@ -23,7 +23,7 @@ else
 LIBTAM ?= ../libtam/build/libtam.a
 endif
 B ?= build
-UI ?= efl
+UI ?= Ta
 ifeq ($(UI),Ta)
 UI_SUBDIR = /atom
 else ifeq ($(UI),efl)

@@ -3,27 +3,24 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W5
+Updated: 2026-11-28, with W6
 
 STATE
 
-  Version 0.2.0 on dev. Plain make builds the full EFL app. The Ta
-  preview for Fred's desktop trial uses tam-atom 0.3.4, which improves
-  Availability table dragging. Fred verified scrolling on the desktop.
-  B5's layout fix is in the trial.
-  Core, macro workflow and headless 1x and 1.25x checks pass.
-  The installed EFL 0.1.9 remains Fred's verified desktop build.
+  Version 0.2.1 on dev. Plain make builds the Ta app in
+  build/atom/tam-keys. make UI=efl keeps the legacy EFL build.
+  The 0.2.0 Ta parity trial against tam-atom 0.3.4 passed; B5 is
+  Verified. Core, macro workflow and headless 1x and 1.25x checks
+  pass for the Ta default.
 
 NEXT
 
-  1. Switch the default to Ta using the completed parity evidence in
-     plans/P05-ta-parity.md.
-  2. The physical keyboard board is 0.2.1. The chord preview is 0.2.2.
+  1. The physical keyboard board is 0.2.2.
+  2. The chord preview is 0.2.3.
 
 WAITING FOR FRED
 
-  Nothing. Fred confirmed the text and scrollbars looked good on his
-  physical displays.
+  Nothing.
 
 WATCH OUT
 
@@ -34,3 +31,5 @@ WATCH OUT
   - EFL expects a borderless opaque surface (arch/hidpi.md).
   - Agents test in isolated headless tam-pane. Real-seat workflows are
     part of Fred's desktop trial.
+  - Packaged Tamlinux may still pin an older EFL tam-keys until a
+    later candidate includes Ta-default with a tam-atom build dep.

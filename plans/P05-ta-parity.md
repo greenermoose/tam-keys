@@ -1,11 +1,12 @@
 # P05 · tam-keys on tam-atom (Ta)
 
-**Status** 0.2.0 Ta parity trial passed. Fred verified the physical
-display appearance on 2026-11-28. The default switch is the next slice.
+**Status** 0.2.1 default UI is Ta. The 0.2.0 desktop parity trial passed
+on 2026-11-28; plain `make` builds and installs the Ta app. EFL remains
+available with `make UI=efl`.
 
-Build with `make UI=Ta` and run `build/atom/tam-keys`. Plain `make` builds
-the EFL app. Each row uses EFL 0.1.9 as the baseline. Try the desktop
-checks at 1× and fractional scale before switching the default.
+Build with plain `make` (or `make UI=Ta`) and run `build/atom/tam-keys`.
+`make UI=efl` builds the legacy EFL app. Each row uses EFL 0.1.9 as the
+baseline. The checklist below was verified before the default switch.
 
 ## Desktop trial
 

@@ -1,6 +1,6 @@
 # B5: Ta panes leave a large blank area below the content
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** medium
 - **Affected versions:** 0.2.0 Ta desktop trial before the layout fix
 - **Fixed in:** 0.2.0 Ta desktop trial refresh
@@ -32,4 +32,5 @@ Give the outer column an expansion weight. The
 [offscreen regression](../tests/test_atom_workflows.c) fails on the old
 layout and checks the list and inspector heights in both browser tabs.
 The [trial checklist](../plans/P05-ta-parity.md) identifies the rebuilt
-binary. Fred's desktop recheck is pending.
+binary. Fred verified the physical-display appearance in the 0.2.0
+desktop trial.

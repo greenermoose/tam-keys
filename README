@@ -1,13 +1,13 @@
 TAM-KEYS - THE TAMLINUX KEYBINDING EXPLORER AND MACRO MANAGER
 
 tam-keys is Tamlinux's native graphical Keybinding Explorer and Text Macro
-Manager, built in C17 with EFL (Enlightenment Foundation Libraries /
-Elementary) and libtam. It replaces the Quickshell Keybinding Explorer
-service with a standalone Wayland client that queries live bindings over
-tam-pane's Unix socket IPC (with a Hyprland fallback), attaches curated
-and personal shortcut explanations, intercepts shortcuts safely in Capture
-Mode via Wayland's keyboard-shortcuts-inhibit protocol, and manages
-Meta + Alt text expansion macros.
+Manager, built in C17 with tam-atom (Ta) and libtam. It replaces the
+Quickshell Keybinding Explorer service with a standalone Wayland client
+that queries live bindings over tam-pane's Unix socket IPC (with a
+Hyprland fallback), attaches curated and personal shortcut explanations,
+intercepts shortcuts safely in Capture Mode via the toolkit's shortcut
+inhibition, and manages Meta + Alt text expansion macros. A legacy EFL
+(Elementary) interface remains available with `make UI=efl`.
 
 Follows the tam-idol 1.5.0 standard.
 
@@ -57,16 +57,21 @@ WHAT IT DOES
 
 BUILDING AND RUNNING
 
-  Needs: a C17 compiler, make, pkg-config, efl (elementary, ecore-wl2),
-  wayland-client, wayland-protocols, libxkbcommon, and libtam installed
-  under LIBTAM_PREFIX (default $HOME/.local).
+  Needs: a C17 compiler, make, libtam under LIBTAM_PREFIX (default
+  $HOME/.local), and a built sibling tam-atom (libatom.a). ATOM_DIR and
+  ATOM_BUILD override the toolkit source and build paths.
 
-    make              build build/tam-keys
+    make              build build/atom/tam-keys (Ta, the default)
+    make UI=efl       build the legacy EFL interface in build/tam-keys
     make test         run unit tests and headless tam-pane checks
     make sanitize     build and run unit tests with ASan and UBSan
     make install      install to PREFIX (default $HOME/.local)
     make uninstall    remove the installed binary
     make clean        remove build/
+
+  The legacy EFL build also needs pkg-config, efl (elementary,
+  ecore-wl2), wayland-client, wayland-protocols, and libxkbcommon.
+  plans/P05-ta-parity.md records the Ta parity trial.
 
   Command-line options:
 
@@ -78,20 +83,6 @@ BUILDING AND RUNNING
     tam-keys --help | -h         print usage
 
   In tam-pane, press Meta + K to launch tam-keys.
-
-
-TA INTERFACE PREVIEW
-
-  Build tam-atom 0.3.1 in the sibling checkout, then run:
-
-    make UI=Ta
-    build/atom/tam-keys
-
-  ATOM_DIR and ATOM_BUILD override the toolkit source and build paths.
-  The preview supports shortcut browsing and capture, text macro
-  editing and recording, clipboard copy, and the availability table.
-  Plain make builds the EFL interface.
-  plans/P05-ta-parity.md tracks the port and desktop checks.
 
 
 WHERE THINGS ARE
