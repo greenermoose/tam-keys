@@ -1,6 +1,6 @@
 # B1: List scrollbar missing on 1.25x outputs
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** medium
 - **Affected versions:** 0.1.1 to 0.1.8
 - **Fixed in:** 0.1.9
@@ -39,3 +39,6 @@ policy through OFF after a rescale. Checked headless at 1.25x, and on
 three outputs (1.25, 1.25, 1.0) moving the window from 1.0 to 1.25 and
 back. Regression test: `tests/test_hidpi_headless.sh`. Not yet checked
 on Fred's panels.
+
+Verified 2026-11-28: Fred tried 0.1.9 (a901f9b, installed in
+~/.local/bin) on his panels and reported: "Works."

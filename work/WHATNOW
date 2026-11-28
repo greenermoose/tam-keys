@@ -19,7 +19,8 @@ STATE
     confirms; one JSON decoder (src/json.c) with \u -> UTF-8; list
     labels markup-escaped; viewport destination sent only on change.
   arch/hidpi.md explains the fractional-scale design.
-  0.1.9 is installed in ~/.local/bin for Fred to try (Meta + K).
+  0.1.9 is installed in ~/.local/bin; Fred tried it: "Works." (B1-B4
+  Verified).
 
 NEXT
 
@@ -31,11 +32,7 @@ NEXT
 
 WAITING FOR FRED
 
-  Try 0.1.9 (make install) on the MSI and Dell: the list scrollbar
-  should show, no duplicated strip, and Print should give a clean
-  screenshot. Try the macro editor (Record key keeps the text; editing
-  after recording another key) and Copy to Clipboard. Update B1-B4 to
-  Verified or reopen them.
+  Nothing.
 
 WATCH OUT
 

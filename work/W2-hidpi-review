@@ -3,7 +3,7 @@ W2 REVIEW OF 0.1.1-0.1.8 AND FRACTIONAL-SCALE FIXES
 Date: 2026-11-28
 AI harness: Claude Code 2.1.332
 AI model: claude-opus-5-5
-Commits: the commit that adds this record
+Commits: a901f9b
 Continues: W1
 
 GUIDANCE
@@ -20,6 +20,8 @@ GUIDANCE
   Asked whether to drop the EFL title bar: "Remove it (Recommended)".
   Asked what changes on Print: "The duplicated part of the window got
   blacked out."
+
+  After trying 0.1.9 (a901f9b): "Works."
 
 DONE
 
@@ -49,5 +51,5 @@ FAILED
 
 HANDOFF
 
-  - Fred tries 0.1.9 on the MSI and Dell; mark B1-B4 Verified or reopen.
-  - Then PH02 as WHATNOW lists.
+  - B1-B4 Verified on Fred's panels with 0.1.9.
+  - Next: PH02 as WHATNOW lists.

@@ -1,6 +1,6 @@
 # B3: Copy to Clipboard freezes for 3 seconds and copies nothing
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** high
 - **Affected versions:** 0.1.0 to 0.1.8
 - **Fixed in:** 0.1.9
@@ -36,3 +36,6 @@ clipboard server.
 returns when the parent exits and the text never reaches the shell.
 Headless: 0.06 s, and `wl-paste` returned the exact text, including
 shell metacharacters and a newline.
+
+Verified 2026-11-28: Fred tried 0.1.9 (a901f9b, installed in
+~/.local/bin) on his panels and reported: "Works."

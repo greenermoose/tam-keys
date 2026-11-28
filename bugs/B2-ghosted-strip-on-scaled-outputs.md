@@ -1,6 +1,6 @@
 # B2: Duplicated strip on 1.25x outputs, black in screenshots
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** medium
 - **Affected versions:** 0.1.1 to 0.1.8
 - **Fixed in:** 0.1.9
@@ -40,3 +40,6 @@ window opaque (`elm_win_alpha_set(EINA_FALSE)`): buffers are XRGB8888 and
 geometry, opaque and input regions are the whole surface in logical
 pixels. `tests/test_hidpi_headless.sh` checks the geometry and buffer
 format. Fred to confirm on the MSI and Dell, including a screenshot.
+
+Verified 2026-11-28: Fred tried 0.1.9 (a901f9b, installed in
+~/.local/bin) on his panels and reported: "Works."

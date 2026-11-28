@@ -1,6 +1,6 @@
 # B4: Macro editor drops edits and can overwrite another macro
 
-- **Status:** Fix available
+- **Status:** Verified
 - **Severity:** critical
 - **Affected versions:** 0.1.0 to 0.1.8
 - **Fixed in:** 0.1.9
@@ -40,3 +40,6 @@ the recorded key. The key-up handler fills in only the key entry (the
 editor widgets stay alive behind the capture view). A failed save updates
 only the error banner. Checked by reading; the UI needs Fred to try it
 (headless `tam-pane` has no keyboard or pointer to drive it).
+
+Verified 2026-11-28: Fred tried 0.1.9 (a901f9b, installed in
+~/.local/bin) on his panels and reported: "Works."
