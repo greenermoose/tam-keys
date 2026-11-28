@@ -37,7 +37,74 @@ struct tk_hidpi {
 	double scale;
 	int logical_w;
 	int logical_h;
+	bool has_log_geom;
+	int log_gx, log_gy, log_gw, log_gh;
+	int phys_gx, phys_gy, phys_gw, phys_gh;
 };
+
+static void sync_viewport_and_geometry(tk_hidpi_t *h) {
+	if (!h || !h->evas || !h->ewin || !h->viewport)
+		return;
+
+	double s = h->scale;
+	if (s <= 1.001) {
+		wp_viewport_set_destination(h->viewport, -1, -1);
+		h->has_log_geom = false;
+		return;
+	}
+
+	int ow = 0, oh = 0;
+	evas_output_size_get(h->evas, &ow, &oh);
+	if (ow <= 0 || oh <= 0)
+		return;
+
+	int dest_w = (int)lround((double)ow / s);
+	int dest_h = (int)lround((double)oh / s);
+	if (dest_w < 1)
+		dest_w = 1;
+	if (dest_h < 1)
+		dest_h = 1;
+	wp_viewport_set_destination(h->viewport, dest_w, dest_h);
+
+	int gx = 0, gy = 0, gw = 0, gh = 0;
+	ecore_wl2_window_geometry_get(h->ewin, &gx, &gy, &gw, &gh);
+
+	/*
+	 * Whenever ecore_wl2 writes a fresh physical CSD geometry (different from
+	 * the logical geometry we last applied), capture it and scale it by 1/s
+	 * so the compositor's border hugs the visible frame instead of the shadow.
+	 */
+	if (gw > 0 && gh > 0 &&
+	    (!h->has_log_geom ||
+	     gx != h->log_gx || gy != h->log_gy ||
+	     gw != h->log_gw || gh != h->log_gh)) {
+		h->phys_gx = gx;
+		h->phys_gy = gy;
+		h->phys_gw = gw;
+		h->phys_gh = gh;
+	}
+
+	if (h->phys_gw > 0 && h->phys_gh > 0) {
+		h->log_gx = (int)lround((double)h->phys_gx / s);
+		h->log_gy = (int)lround((double)h->phys_gy / s);
+		h->log_gw = (int)lround((double)h->phys_gw / s);
+		h->log_gh = (int)lround((double)h->phys_gh / s);
+		if (h->log_gx < 0)
+			h->log_gx = 0;
+		if (h->log_gy < 0)
+			h->log_gy = 0;
+		if (h->log_gx + h->log_gw > dest_w)
+			h->log_gw = dest_w - h->log_gx;
+		if (h->log_gy + h->log_gh > dest_h)
+			h->log_gh = dest_h - h->log_gy;
+		if (h->log_gw > 0 && h->log_gh > 0) {
+			ecore_wl2_window_geometry_set(h->ewin,
+			                              h->log_gx, h->log_gy,
+			                              h->log_gw, h->log_gh);
+			h->has_log_geom = true;
+		}
+	}
+}
 
 static void apply_scale(tk_hidpi_t *h, double new_scale) {
 	if (new_scale < 1.0)
@@ -46,21 +113,15 @@ static void apply_scale(tk_hidpi_t *h, double new_scale) {
 		return;
 
 	h->scale = new_scale;
+	h->has_log_geom = false;
+	h->phys_gw = 0;
+	h->phys_gh = 0;
 	elm_config_scale_set(new_scale);
 
 	int phys_w = (int)lround((double)h->logical_w * new_scale);
 	int phys_h = (int)lround((double)h->logical_h * new_scale);
-
-	if (h->viewport) {
-		if (new_scale > 1.001)
-			wp_viewport_set_destination(h->viewport, h->logical_w, h->logical_h);
-		else
-			wp_viewport_set_destination(h->viewport, -1, -1);
-	}
-
 	evas_object_resize(h->elm_win, phys_w, phys_h);
-	if (h->ewin)
-		ecore_wl2_window_geometry_set(h->ewin, 0, 0, h->logical_w, h->logical_h);
+	sync_viewport_and_geometry(h);
 	if (h->wl_disp)
 		wl_display_flush(h->wl_disp);
 }
@@ -144,9 +205,6 @@ static Eina_Bool on_ecore_event_filter(void *data, void *loop_data,
 			h->logical_h = (int)ev->h;
 			ev->w = (unsigned int)lround((double)h->logical_w * s);
 			ev->h = (unsigned int)lround((double)h->logical_h * s);
-			if (h->viewport)
-				wp_viewport_set_destination(h->viewport,
-				                            h->logical_w, h->logical_h);
 		}
 	}
 	return EINA_TRUE;
@@ -155,13 +213,7 @@ static Eina_Bool on_ecore_event_filter(void *data, void *loop_data,
 static void on_render_pre(void *data, Evas *e, void *event_info) {
 	(void)e;
 	(void)event_info;
-	tk_hidpi_t *h = data;
-	if (!h || h->scale <= 1.001)
-		return;
-	if (h->viewport)
-		wp_viewport_set_destination(h->viewport, h->logical_w, h->logical_h);
-	if (h->ewin)
-		ecore_wl2_window_geometry_set(h->ewin, 0, 0, h->logical_w, h->logical_h);
+	sync_viewport_and_geometry((tk_hidpi_t *)data);
 }
 
 tk_hidpi_t *tk_hidpi_create(Evas_Object *elm_win, int logical_w, int logical_h) {

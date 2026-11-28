@@ -2198,6 +2198,9 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	evas_object_data_set(app.shortcut_list, "tk_app", &app);
 	elm_list_mode_set(app.shortcut_list, ELM_LIST_COMPRESS);
 	elm_list_select_mode_set(app.shortcut_list, ELM_OBJECT_SELECT_MODE_ALWAYS);
+	elm_scroller_policy_set(app.shortcut_list,
+	                        ELM_SCROLLER_POLICY_OFF,
+	                        ELM_SCROLLER_POLICY_ON);
 	evas_object_size_hint_weight_set(app.shortcut_list, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.shortcut_list, EVAS_HINT_FILL,
@@ -2456,6 +2459,9 @@ int tk_ui_run(int argc, char **argv, const char *initial_section,
 	evas_object_data_set(app.macro_list, "tk_app", &app);
 	elm_list_mode_set(app.macro_list, ELM_LIST_COMPRESS);
 	elm_list_select_mode_set(app.macro_list, ELM_OBJECT_SELECT_MODE_ALWAYS);
+	elm_scroller_policy_set(app.macro_list,
+	                        ELM_SCROLLER_POLICY_OFF,
+	                        ELM_SCROLLER_POLICY_ON);
 	evas_object_size_hint_weight_set(app.macro_list, EVAS_HINT_EXPAND,
 	                                 EVAS_HINT_EXPAND);
 	evas_object_size_hint_align_set(app.macro_list, EVAS_HINT_FILL,

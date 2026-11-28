@@ -3,7 +3,7 @@
 `tam-keys` is Tamlinux's graphical Keybinding Explorer and Text Macro
 Manager, written in C17 with EFL (Elementary) and `libtam`.
 
-- **Current version:** `0.1.6` (branch `dev`)
+- **Current version:** `0.1.7` (branch `dev`)
 - **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02–PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -44,6 +44,7 @@ Fred decided these on 2026-11-27:
 | **0.1.4** | Call `efreet_cache_disable()` before `elm_init()` so `tam-keys` does not spawn `efreetd` (eliminating its `SO_REUSEPORT` stderr error) | Done (2026-11-27) |
 | **0.1.5** | Style scrollbar thumbs in Tamarack sage-gray (and gold when dragged) via `elm_config_color_overlay_set` so they stand out clearly from the blue list selection highlight | Done (2026-11-27) |
 | **0.1.6** | Switch scrollbar styling to `edje_color_class_set()` + `edje_color_class_apply()` so the sage-gray/gold scrollbar color actually overrides `elm_list`'s default blue thumb | Done (2026-11-27) |
+| **0.1.7** | Fix HiDPI CSD shadow/viewport geometry on fractional-scaled monitors (`1.25×` Dell/MSI) by scaling actual Evas output buffer and `ecore_wl2` window geometry instead of clobbering the CSD shadow inset, and keep list scrollbars visible | Done (2026-11-27) |
 
 ### Phase PH02: Physical keyboard board and chord composer view (0.2.x) — [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md)
 
