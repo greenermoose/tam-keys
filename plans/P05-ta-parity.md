@@ -47,9 +47,9 @@ on isolated tam-pane at 1× and 1.25×.
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
 | Availability table | Fred verified desktop scrolling after the 0.3.4 refresh. Shared model tests and toolkit label clipping and thumb drag regressions pass. Check available cells, other modifiers, unmodified and missing bindings, and Back. |
 | Try a shortcut and inspect its match | Fred verified active inhibition, Meta+K matching without dispatch, Enter to inspect, focus loss and recovery, and Escape cancellation. Offscreen tests cover symbol and code matching. |
-| Macro list and search | Shared macro tests pass. Check description, shortcut, selection, search, and counts on the desktop. |
-| Read-only multiline macro preview | Both a UTF-8 fixture and empty macros mapped and closed headlessly. Fixture stayed byte-identical. Check visible text and selection on the desktop. |
-| Copy command or macro expansion | Wired to the Ta clipboard. Check paste into a second client, text-field selection, and unavailable clipboard feedback. |
+| Macro list and search | Fred verified description, shortcut, selection, and search on the desktop. Shared macro tests pass. Check counts after adding and deleting. |
+| Read-only multiline macro preview | Fred verified UTF-8 multiline text, text selection, and that typing leaves the preview unchanged. The fixture stayed byte-identical in headless checks. |
+| Copy command or macro expansion | Fred verified copying the full UTF-8 macro into a second client. Check shortcut command copy and unavailable clipboard feedback. |
 | Add and validate a macro | Offscreen tests save and reload a UTF-8 multiline macro with the real writer. Check conflict and validation feedback on the desktop. |
 | Edit a macro | Offscreen tests cover validation, renaming the original target, stale writes, and draft preservation. Try the editor on the desktop. |
 | Record a macro key | Offscreen tests cover shifted physical codes, release order, dropped inhibition, cancel, and draft preservation. Check real-seat inhibition and Escape recording. |

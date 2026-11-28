@@ -17,6 +17,7 @@ GUIDANCE
   Fred: "Let's work through the Ta parity checklists now"
   Fred: "Everything passes"
   Fred: "All worked."
+  Fred: "That all worked"
 
 DONE
 
@@ -38,6 +39,8 @@ DONE
     sorting, counts, reset, inspector selection and divider resizing.
   - Fred verified shortcut inhibition, matching and inspection, focus
     loss and recovery, and cancellation on the desktop.
+  - Fred verified macro search, the read-only snippet preview, and
+    multiline UTF-8 clipboard transfer on the desktop.
 
 FAILED
 
