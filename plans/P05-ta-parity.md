@@ -8,10 +8,11 @@ checks at 1× and fractional scale before switching the default.
 
 ## Desktop trial
 
-The trial build pairs tam-keys `c4b1de1` with tam-atom 0.3.2 (`ed2e947`).
+The trial build pairs tam-keys 0.2.0 with tam-atom 0.3.2 (`ed2e947`)
+and includes the [B5 layout fix](../bugs/B5-ta-content-stops-short.md).
 The pinned `tam-macro` writer comes from Tamlinux `5a7a2d6`.
 The trial binary at `build/ta-trial/atom/tam-keys` has SHA-256
-`2f9bc27cd3d74829b54010d77943ec5ae4f19951f649e3922df979696cd42bf9`.
+`546bb5da9272177d09843f64f321f23954134ba4104adbf84ac6073a29470a76`.
 The core and macro workflow tests passed. Both sections mapped and closed
 on isolated tam-pane at 1× and 1.25×.
 
@@ -41,7 +42,7 @@ on isolated tam-pane at 1× and 1.25×.
 | Group filter | Shared model tests pass. Check the dropdown and combined filters on the desktop. |
 | Sort by action name or key | Shared model tests pass. Check displayed ordering and retained selection on the desktop. |
 | Counts and reset | Check empty, one, and many results. Reset clears search, group, and modifier while preserving sort. |
-| Shortcut list and split inspector | Check pointer selection, keyboard navigation, divider resize, and retention after filters or refresh. Selecting a row should never dispatch its binding. |
+| Shortcut list and split inspector | Offscreen regression checks that both browser tabs fill the window vertically. Verify this on the desktop. Check pointer selection, keyboard navigation, divider resize, and retention after filters or refresh. Selecting a row should never dispatch its binding. |
 | Inspector metadata and executable path | Shared catalog and backend tests pass. Check action, keycaps, group, dispatcher, rationale, mnemonic, arguments, and path. |
 | Availability table | Shared model tests pass. Check available cells, other modifiers, unmodified bindings, scrolling, missing bindings, and Back on the desktop. |
 | Try a shortcut and inspect its match | Offscreen tests cover confirmed capture and matching by symbol and code. Check activation, focus loss, and cancellation on the desktop. |

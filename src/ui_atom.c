@@ -910,6 +910,7 @@ static atom_widget *filter_add(atom_widget *parent, const char *name,
 static void build_window(struct app *app)
 {
 	atom_widget *root = atom_box_add(app->win, ATOM_VERTICAL);
+	atom_expand(root, 1, 1);
 	atom_widget *header = atom_box_add(root, ATOM_HORIZONTAL);
 	label(header, "Keybindings", "heading", false);
 	app->tabs[0] = button(header, "Shortcuts", show_shortcuts, app);

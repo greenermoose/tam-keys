@@ -95,3 +95,5 @@ IN THIS REPOSITORY
         Copy to Clipboard freezes for 3 seconds and copies nothing
     B4-macro-editor-loses-edits.md
         Macro editor drops edits and can overwrite another macro
+    B5-ta-content-stops-short.md
+        Ta panes leave a large blank area below the content

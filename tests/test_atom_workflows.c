@@ -12,6 +12,17 @@ static void write_fixture(const char *path, const char *contents)
 	assert(fclose(file) == 0);
 }
 
+static void check_browser_height(atom_widget *win, const struct browser *browser)
+{
+	assert(atom_win_render(win));
+	struct atom_rect window = atom_geometry(win);
+	struct atom_rect list = atom_geometry(browser->list);
+	struct atom_rect inspector = atom_geometry(browser->scroller);
+	assert(list.h > 0 && list.y == inspector.y && list.h == inspector.h);
+	int bottom_gap = window.h - list.y - list.h;
+	assert(bottom_gap >= 0 && bottom_gap < 32);
+}
+
 int main(int argc, char **argv)
 {
 	assert(argc == 2);
@@ -28,6 +39,7 @@ int main(int argc, char **argv)
 	build_window(&app);
 	reload(NULL, &app);
 	show_view(&app, SHORTCUTS);
+	check_browser_height(app.win, &app.shortcuts);
 
 	try_shortcut(NULL, &app);
 	assert(capture_key(&app, false, ATOM_KEY_1, ATOM_MOD_META | ATOM_MOD_SHIFT, "1", true));
@@ -40,6 +52,7 @@ int main(int argc, char **argv)
 	assert(same_binding(selected_shortcut(&app), &app.matched));
 
 	show_view(&app, MACROS);
+	check_browser_height(app.win, &app.macros);
 	edit_macro(NULL, &app);
 	assert(strcmp(app.original_key, "J") == 0);
 	assert(atom_entry_text_set(app.draft_description, "Draft café") == 0);

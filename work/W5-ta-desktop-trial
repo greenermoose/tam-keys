@@ -9,6 +9,7 @@ GUIDANCE
 
   Fred: "Do the next work slice for tam-keys"
   Fred: "Implement the plan."
+  Fred: "Fix the bug."
 
 DONE
 
@@ -18,6 +19,9 @@ DONE
   - Verified launcher modes, temporary writer paths, cleanup on success and
     failure, and removal after closing the preview.
   - Added the launch commands and pinned build to the parity checklist.
+  - Fred found that both Shortcut panes stopped above the window bottom.
+    Enabled expansion of the outer column and refreshed the trial binary.
+    The new offscreen check failed before the fix and passed after it.
 
 FAILED
 
