@@ -10,6 +10,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
 #include "tam_keys_ui.h"
+#include "ui_efl.h"
 #include <Edje.h>
 #include <Efreet.h>
 #include <Elementary.h>

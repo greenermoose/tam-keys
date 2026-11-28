@@ -1,0 +1,37 @@
+W3 TA BROWSING PREVIEW
+
+Date: 2026-11-28
+AI harness: Codex 0.172.0
+AI model: gpt-6.2-sol
+Continues: W2
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred directed the next tam-atom slice and chose
+  "Browsing first (Recommended)" and
+  "Use 0.2.0 for the port (Recommended)".
+  Fred: "Implement the plan."
+  Fred: "Change the plan. The build flag should become Ta."
+
+DONE
+
+  - Added the Ta shortcut explorer, availability table, and read-only
+    text macro browser using the same backend as EFL.
+  - Built both interfaces. The outputs agreed on --print and --records.
+    The Ta executable dynamically links only libc and libm.
+  - Added the EFL 0.1.9 parity checklist and updated the keyboard and
+    chord milestones to 0.2.1 and 0.2.2.
+  - Both build modes passed unit and headless checks. The Ta preview
+    mapped both sections with live and empty data at 1x and 1.25x.
+    The UTF-8 macro fixture stayed unchanged. The sanitized Ta GUI
+    passed the same headless checks.
+
+FAILED
+
+  - LeakSanitizer could not inspect the test process inside the
+    sandbox. The sanitizer suites passed on the outside run.
+
+HANDOFF
+
+  - Fred's desktop trial and the remaining parity rows are pending.

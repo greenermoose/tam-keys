@@ -2,6 +2,7 @@
 # Plain Make; no other build system.
 #
 #   make            build build/tam-keys
+#   make UI=Ta      build the Ta browsing preview in build/atom
 #   make test       unit tests and headless tam-pane checks
 #   make sanitize   build unit tests in build/sanitize with ASan and UBSan
 #   make install    install to PREFIX (default $HOME/.local)
@@ -22,51 +23,79 @@ else
 LIBTAM ?= ../libtam/build/libtam.a
 endif
 B ?= build
+UI ?= efl
+ifeq ($(UI),Ta)
+UI_SUBDIR = /atom
+else ifeq ($(UI),efl)
+UI_SUBDIR =
+else
+$(error Unsupported UI "$(UI)"; use efl or Ta)
+endif
+OUT = $(B)$(UI_SUBDIR)
 
+VERSION := $(shell tr -d '[:space:]' < VERSION)
+CFLAGS ?= -O2 -g
+override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
+	-D_POSIX_C_SOURCE=200809L -DTK_VERSION='"$(VERSION)"' \
+	-Iinclude -Isrc -I$(OUT) -I$(LIBTAM_INC) \
+	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
+
+CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c
+CORE_OBJS = $(patsubst src/%.c,$(OUT)/%.o,$(CORE_SRCS))
+
+ifeq ($(UI),Ta)
+ATOM_DIR ?= ../tam-atom
+ATOM_BUILD ?= $(ATOM_DIR)/build
+ATOM_LIB = $(ATOM_BUILD)/libatom.a
+ATOM_VERSION_H = $(ATOM_BUILD)/include/atom/version.h
+UI_OBJS = $(OUT)/main.o $(OUT)/ui_atom.o
+UI_LIBS = $(ATOM_LIB)
+UI_DEPS = $(ATOM_LIB)
+else
 PKG_CONFIG ?= pkg-config
 UI_PKGS = elementary ecore-wl2 wayland-client xkbcommon
 
-VERSION := $(shell tr -d '[:space:]' < VERSION)
 WAYLAND_SCANNER := $(shell $(PKG_CONFIG) --variable=wayland_scanner wayland-scanner)
 WAYLAND_PROTOCOLS := $(shell $(PKG_CONFIG) --variable=pkgdatadir wayland-protocols)
 INHIBIT_XML := $(WAYLAND_PROTOCOLS)/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml
 VIEWPORTER_XML := $(WAYLAND_PROTOCOLS)/stable/viewporter/viewporter.xml
 FSCALE_XML := $(WAYLAND_PROTOCOLS)/staging/fractional-scale/fractional-scale-v1.xml
 
-CFLAGS ?= -O2 -g
-override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
-	-D_POSIX_C_SOURCE=200809L -DTK_VERSION='"$(VERSION)"' \
-	-Iinclude -Isrc -I$(B) -I$(LIBTAM_INC) \
-	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
-
 UI_CFLAGS := $(shell $(PKG_CONFIG) --cflags $(UI_PKGS))
 UI_LIBS := $(shell $(PKG_CONFIG) --libs $(UI_PKGS))
 
-CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c
-CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
+PROTO_H = $(OUT)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h
+PROTO_C = $(OUT)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.c
+PROTO_O = $(OUT)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.o
 
-PROTO_H = $(B)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h
-PROTO_C = $(B)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.c
-PROTO_O = $(B)/keyboard-shortcuts-inhibit-unstable-v1-client-protocol.o
+VP_H = $(OUT)/viewporter-client-protocol.h
+VP_C = $(OUT)/viewporter-client-protocol.c
+VP_O = $(OUT)/viewporter-client-protocol.o
 
-VP_H = $(B)/viewporter-client-protocol.h
-VP_C = $(B)/viewporter-client-protocol.c
-VP_O = $(B)/viewporter-client-protocol.o
+FS_H = $(OUT)/fractional-scale-v1-client-protocol.h
+FS_C = $(OUT)/fractional-scale-v1-client-protocol.c
+FS_O = $(OUT)/fractional-scale-v1-client-protocol.o
 
-FS_H = $(B)/fractional-scale-v1-client-protocol.h
-FS_C = $(B)/fractional-scale-v1-client-protocol.c
-FS_O = $(B)/fractional-scale-v1-client-protocol.o
+UI_OBJS = $(OUT)/main.o $(OUT)/ui.o $(OUT)/inhibit.o $(OUT)/hidpi.o $(PROTO_O) $(VP_O) $(FS_O)
 
-UI_OBJS = $(B)/main.o $(B)/ui.o $(B)/inhibit.o $(B)/hidpi.o $(PROTO_O) $(VP_O) $(FS_O)
+endif
 
 TEST_NAMES = test_json test_model test_catalog test_macros test_backend
-TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
-PPM_RUN = $(B)/tests/ppm_vrun
+TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))
+PPM_RUN = $(OUT)/tests/ppm_vrun
 
 .PHONY: all test sanitize install uninstall clean
 
-all: $(B)/tam-keys
+all: $(OUT)/tam-keys
 
+ifeq ($(UI),Ta)
+$(ATOM_LIB) $(ATOM_VERSION_H):
+	@echo "Build tam-atom in $(ATOM_DIR) first, or set ATOM_DIR and ATOM_BUILD." >&2
+	@exit 1
+
+$(OUT)/ui_atom.o: $(ATOM_VERSION_H)
+$(OUT)/ui_atom.o: override CFLAGS += -I$(ATOM_DIR)/include -I$(ATOM_BUILD)/include
+else
 $(PROTO_H): $(INHIBIT_XML)
 	@mkdir -p $(@D)
 	$(WAYLAND_SCANNER) client-header $< $@
@@ -103,41 +132,49 @@ $(FS_O): $(FS_C) $(FS_H)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Wno-pedantic -c -o $@ $<
 
-$(B)/%.o: src/%.c
+$(OUT)/ui.o $(OUT)/inhibit.o $(OUT)/hidpi.o: $(PROTO_H) $(VP_H) $(FS_H)
+$(OUT)/ui.o $(OUT)/inhibit.o $(OUT)/hidpi.o: override CFLAGS += $(UI_CFLAGS) -Wno-pedantic
+endif
+
+$(OUT)/%.o: src/%.c VERSION Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(B)/main.o $(B)/ui.o $(B)/inhibit.o $(B)/hidpi.o: $(PROTO_H) $(VP_H) $(FS_H)
-$(B)/main.o $(B)/ui.o $(B)/inhibit.o $(B)/hidpi.o: override CFLAGS += $(UI_CFLAGS) -Wno-pedantic
-
-$(B)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(LIBTAM)
+$(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(LIBTAM) $(UI_LIBS) -lm
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(UI_LIBS) $(LIBTAM) -lm
 
 $(PPM_RUN): tests/ppm_vrun.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
-$(B)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
+$(OUT)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM)
 
-test: $(B)/tam-keys $(TEST_BINS) $(PPM_RUN)
+ifeq ($(UI),Ta)
+test: $(OUT)/tam-keys $(TEST_BINS)
 	@for t in $(TEST_BINS); do echo "Running $$t..."; "$$t" || exit 1; done
-	@sh tests/test_tam_pane_headless.sh "$(B)/tam-keys"
-	@sh tests/test_hidpi_headless.sh "$(B)/tam-keys" "$(PPM_RUN)"
+	@sh tests/test_atom_headless.sh "$(OUT)/tam-keys"
+else
+test: $(OUT)/tam-keys $(TEST_BINS) $(PPM_RUN)
+	@for t in $(TEST_BINS); do echo "Running $$t..."; "$$t" || exit 1; done
+	@sh tests/test_tam_pane_headless.sh "$(OUT)/tam-keys"
+	@sh tests/test_hidpi_headless.sh "$(OUT)/tam-keys" "$(PPM_RUN)"
+
+endif
 
 SAN = $(B)/sanitize
 sanitize:
 	$(MAKE) B=$(SAN) CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
 		LDFLAGS="-fsanitize=address,undefined" \
-		$(addprefix $(SAN)/tests/,$(TEST_NAMES))
-	@for t in $(addprefix $(SAN)/tests/,$(TEST_NAMES)); do \
+		$(addprefix $(SAN)$(UI_SUBDIR)/tests/,$(TEST_NAMES))
+	@for t in $(addprefix $(SAN)$(UI_SUBDIR)/tests/,$(TEST_NAMES)); do \
 		echo "Running $$t..."; "$$t" || exit 1; \
 	done
 
-install: $(B)/tam-keys
-	install -Dm755 $(B)/tam-keys $(DESTDIR)$(BINDIR)/tam-keys
+install: $(OUT)/tam-keys
+	install -Dm755 $(OUT)/tam-keys $(DESTDIR)$(BINDIR)/tam-keys
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/tam-keys

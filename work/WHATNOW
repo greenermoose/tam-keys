@@ -1,53 +1,34 @@
 WHATNOW
 
-What tam-keys is doing now and what comes next. Read this first;
-revise it at the end of every session (work/README-work).
+What tam-keys is doing now and what comes next. Read this first.
+Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W2
+Updated: 2026-11-28, with W3
 
 STATE
 
-  Version 0.1.9 on branch dev. Follows the tam-idol 1.5.0 standard.
-  Phase PH01 (P01-parity-foundation.md) is complete (W1); agy's
-  0.1.1-0.1.8 polish left no work records. W2 reviewed it and fixed:
-  - B1 list scrollbar missing on 1.25x outputs (runtime rescale).
-  - B2 duplicated strip on 1.25x outputs, black in screenshots: the
-    window is now borderless and opaque; tam-pane draws the border.
-  - B3 Copy to Clipboard froze 3 s and copied nothing.
-  - B4 macro editor dropped edits and could overwrite another macro.
-  - Capture Mode no longer claims "Safe to test" before tam-pane
-    confirms; one JSON decoder (src/json.c) with \u -> UTF-8; list
-    labels markup-escaped; viewport destination sent only on change.
-  arch/hidpi.md explains the fractional-scale design.
-  0.1.9 is installed in ~/.local/bin; Fred tried it: "Works." (B1-B4
-  Verified).
+  Version 0.2.0 on dev. Plain make builds the full EFL app. The Ta
+  browsing preview builds with make UI=Ta as build/atom/tam-keys.
+  Headless checks cover both opening sections at 1x and 1.25x.
+  The installed EFL 0.1.9 remains Fred's verified desktop build.
 
 NEXT
 
-  1. Phase PH02 (0.2.0, plans/P02-keyboard-board-and-chord-integration.md):
-     Add the physical keyboard layout diagram tab (Lenovo Calliope,
-     HP 15-f233wm, generic 104-key fallback) and live key highlighting.
-  2. Phase PH02 (0.2.1): Subscribe to tam-pane `chord` events over
-     $TAM_PANE_SOCKET to preview the one-handed chord composer state.
+  1. Finish the Ta functionality in plans/P05-ta-parity.md with the
+     tam-atom P03 work. Switch the default after parity and Fred's trial.
+  2. The physical keyboard board is 0.2.1. The chord preview is 0.2.2.
 
 WAITING FOR FRED
 
-  Nothing.
+  Try the Ta browsing preview using the desktop checks in the parity
+  checklist, including the clipboard and changing output scale.
 
 WATCH OUT
 
-  - Never execute a binding when a row is selected or when a chord is
-    pressed in Capture Mode.
-  - Release the Wayland shortcut inhibitor whenever Capture Mode exits,
-    focus leaves the window, or tam-keys closes.
+  - Selecting a row or pressing a key in Capture Mode never runs a
+    binding. Keep inhibition scoped to explicit capture.
   - Catalog metadata attaches only when modmask, key, dispatcher, and
     arg all match.
-  - Keep the window borderless and opaque; src/hidpi.c assumes the
-    surface is exactly the window (arch/hidpi.md).
-  - After a runtime elm_config_scale_set(), scrollers need their policy
-    toggled through OFF; re-setting the same policy does nothing.
-  - Never run tools that keep a forked child (wl-copy) under tam_exec
-    with its pipes: it waits out the timeout, then kills the group.
-  - Agents test headless only; tests/test_hidpi_headless.sh needs grim.
-    Headless tam-pane has no keyboard or pointer, so UI flows that need
-    input are Fred's to try.
+  - EFL expects a borderless opaque surface (arch/hidpi.md).
+  - Agents test in isolated headless tam-pane. Real-seat workflows are
+    part of Fred's desktop trial.

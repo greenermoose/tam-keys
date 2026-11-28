@@ -22,7 +22,7 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #define EFL_BETA_API_SUPPORT 1
-#include "tam_keys_ui.h"
+#include "ui_efl.h"
 #include <Ecore_Evas.h>
 #include <Ecore_Input.h>
 #include <Ecore_Wl2.h>

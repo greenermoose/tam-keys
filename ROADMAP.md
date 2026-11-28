@@ -1,10 +1,11 @@
 # tam-keys roadmap
 
 `tam-keys` is Tamlinux's graphical Keybinding Explorer and Text Macro
-Manager, written in C17 with EFL (Elementary) and `libtam`.
+Manager, written in C17 with `libtam`, a default EFL (Elementary) interface,
+and an opt-in tam-atom (Ta) browsing preview.
 
-- **Current version:** `0.1.9` (branch `dev`)
-- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02–PH04 planned).
+- **Current version:** `0.2.0` (branch `dev`)
+- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 preview implemented; PH03–PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -13,7 +14,7 @@ Manager, written in C17 with EFL (Elementary) and `libtam`.
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.1.x | Replicate the Quickshell Keybinding Explorer in C17 + EFL with `tam-pane` IPC, shortcut capture, and text macro management | [P01-parity-foundation.md](plans/P01-parity-foundation.md) | Done (2026-11-27) |
-| **PH02** | 0.2.x | Add physical keyboard layout visualizer (`fred.keyboard` board view) and `tam-pane` one-handed chord composer preview | [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md) | Planned |
+| **PH02** | 0.2.x | Add physical keyboard layout visualizer (`fred.keyboard` board view) and `tam-pane` one-handed chord composer preview | [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md) | In progress |
 | **PH03** | 0.3.x | Browse per-application Tamlinux keymaps (`keys/keybindings.md`) and edit user bindings in the shared `libtam` format | [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md) | Planned |
 | **PH04** | 1.0.0 | Retire the Quickshell Keybinding Explorer service and make `tam-keys` Tamlinux's sole shortcut explorer (only on Fred's word) | [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md) | Planned |
 
@@ -52,8 +53,9 @@ Fred decided these on 2026-11-27:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.2.0** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
-| **0.2.1** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
+| **0.2.0** | Ta browsing preview with `make UI=Ta` and a [parity checklist](plans/P05-ta-parity.md) | Implemented. Desktop trial pending. |
+| **0.2.1** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
+| **0.2.2** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
 
 ### Phase PH03: Cross-application keymaps and interactive rebinding (0.3.x) — [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md)
 
