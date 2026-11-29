@@ -1,0 +1,45 @@
+W9 CURRENT-BUILD TA DESKTOP TRIAL
+
+Date: 2026-11-28
+AI harness: opencode 2.2.5
+AI model: big-pickle
+Continues: W8
+
+GUIDANCE
+
+  Fred: "For tam-atom, take care of the phase PH02 and PH03 desktop
+  trials that are listed as pending in the ROADMAP. We want all that
+  verified and marked fully done."
+  Fred: "Make it so."
+  Fred: "Everything looked good."
+  Fred: "Commit and push dev"
+
+DONE
+
+  - Refreshed the trial with current tam-keys 0.2.4 and a pinned
+    tam-macro writer. Digests: tam-keys
+    3a573b650869bb82ba1cdcbb688d1c4cef47a8bf5ac94bbf085874f92db261b6,
+    tam-macro
+    5cd8c622a98ea3c0e63ae63699727ab90807d39984f104b092291d5cabf186fa.
+  - make, make test and make sanitize passed; make UI=efl still
+    builds. readelf -d showed libc and libm only.
+  - Agent drove the live tam-pane build: search "terminal" cut
+    210 bindings to 5; Ctrl+2 opened Text Macros; Ctrl+N opened the
+    editor and Escape closed it; Ctrl+U reloaded; window closed
+    cleanly.
+  - Fred checked divider drags, hover tooltips, Availability thumb
+    drag and output moves, then said "Everything looked good."
+  - Updated P05 and WHATNOW; the earlier Availability recheck is
+    closed.
+
+FAILED
+
+  - wtype cannot inject keys on tam-pane; used
+    tam-pane msg dispatch send_key.
+  - Direct grim cannot capture on tam-pane; used
+    tam-capture-screenshot after waking DPMS-dark outputs.
+
+HANDOFF
+
+  Current-build Ta trial is done. Next product work is 0.2.5,
+  the physical keyboard diagram.

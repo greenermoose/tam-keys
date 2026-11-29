@@ -3,23 +3,27 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W8
+Updated: 2026-11-28, with W9
 
 STATE
 
-  Version 0.2.3 on dev. Plain make rebuilds sibling tam-atom then links
-  build/atom/tam-keys against libatom 0.3.4 (B3 scroll translate). The
-  Ta header shows a v0.2.3 pill. Availability thumb drag was broken
-  again because 0.2.2 had linked a stale 0.3.3 archive; that is fixed.
+  Version 0.2.4 on dev. Plain make rebuilds sibling tam-atom then links
+  build/atom/tam-keys against libatom 0.3.4. The current-build Ta trial
+  passed on live tam-pane: agent drove search, sections, editor, reload
+  and clean close; Fred checked divider drags, hover tooltips,
+  Availability thumb drag and output moves, then confirmed all looked
+  good (W9). The opt-in EFL build still builds.
 
 NEXT
 
-  1. The physical keyboard board is 0.2.4.
-  2. The chord preview is 0.2.5.
+  1. Build 0.2.5: the physical keyboard diagram tab with live evdev and
+     XKB highlighting. See the phase 2 plan.
+  2. Build 0.2.6: the one-handed chord composer preview in the same
+     plan.
 
 WAITING FOR FRED
 
-  Recheck Availability thumb drag on Meta+K (expect Works as for B3).
+  Nothing.
 
 WATCH OUT
 
