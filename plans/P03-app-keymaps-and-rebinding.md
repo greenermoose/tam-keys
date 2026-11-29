@@ -34,10 +34,10 @@ the shared `libtam` binding format.
 
 - Shared `libtam` keybinding parser (`tam_key`). Key names already
   parse with `tam_key_name_parse`; the file format does not exist yet.
-- A strict INI reader in libtam (`tam_ini`, planned; tam-clif P1 needs
-  it too, based on tam-ring's `src/config.c` rules), with a small
-  `binds.ini` reader on top: `[context]` sections, `Key = widget`
-  lines, `unbind`, and `Meta+` chords refused.
+- A small shared `binds.ini` reader in libtam, built on the existing
+  `tam_ini` callback parser and `tam_key_name_parse`: `[context]`
+  sections, `Key = widget` lines, `unbind`, and `Meta+` chords refused.
+  tam-clif and tam-keys both use it.
 - Live records from each app instead of parsing Markdown: an app
   prints its effective bindings (defaults plus user overrides), in the
   style of `tam-keys --records`, so the browser shows what is really
