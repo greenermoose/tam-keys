@@ -65,7 +65,7 @@ Fred decided these on 2026-11-27:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.0** | Application keymap browser reading `keys/keybindings.md` and standard `Ctrl`/`Alt` maps across `tam-pane`, `tam-last`, `tam-clam`, `tam-edit`, `tam-file`, `tam-view`, and `tam` | Planned |
+| **0.3.0** | Application keymap browser reading `keys/keybindings.md` and standard `Ctrl`/`Alt` maps across `tam-pane`, `tam-last`, `tam-clam`, `tam-edit`, `tam-file`, `tam-view`, `tam-clif`, and `tam` | Planned |
 | **0.3.1** | Interactive user shortcut rebinding with 3-physical-key ceiling validation and collision checks | Planned |
 
 ### Phase PH04: Retire Quickshell Keybinding Explorer (1.0.0) — [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md)
