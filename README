@@ -9,7 +9,7 @@ intercepts shortcuts safely in Capture Mode via the toolkit's shortcut
 inhibition, and manages Meta + Alt text expansion macros. A legacy EFL
 (Elementary) interface remains available with `make UI=efl`.
 
-Follows the tam-idol 1.5.0 standard.
+Follows the tam-idol 1.5.1 standard.
 
 
 WHAT IT DOES
@@ -90,7 +90,7 @@ WHERE THINGS ARE
   src/, include/   the C17 source and headers
   tests/           unit tests and headless tam-pane integration checks
   tools/           helper scripts for catalog generation and checks
-  sandbox/         interactive demos for trying tam-keys in tam-pane
+  playpen/         interactive demos for trying tam-keys in tam-pane
   arch/            architecture: principles, data structures, dependencies
   bugs/            one record per bug (B1, B2, ...)
   ideas/           ideas and design notes from prior explorers
