@@ -6,8 +6,10 @@
 #include "tam_keys.h"
 #include "tam_keys_ui.h"
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <tam.h>
 #include <tam.h>
 /* Built and tested against libtam 0.20.7 (libtam work/W36). */
 #if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
@@ -59,7 +61,13 @@ int main(int argc, char **argv) {
 			continue;
 		}
 		if (strcmp(argv[i], "--close-after-ms") == 0 && i + 1 < argc) {
-			auto_close_ms = atoi(argv[++i]);
+			int64_t ms = 0;
+			const char *v = argv[++i];
+			if (tam_parse_i64(v, strlen(v), 10, 0, &ms) != 0 || ms < 0 || ms > INT32_MAX) {
+				fprintf(stderr, "tam-keys: --close-after-ms needs a whole number of milliseconds, not '%s'\n", v);
+				return 2;
+			}
+			auto_close_ms = (int)ms;
 			continue;
 		}
 		fprintf(stderr, "tam-keys: unknown option '%s'\n", argv[i]);

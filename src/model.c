@@ -13,6 +13,15 @@
 #include <strings.h>
 #include <tam.h>
 
+/* A modifier mask written in decimal; 0 unless the whole text is one
+ * (strict, as tam_parse: no sign, spaces or trailing text). */
+static uint32_t parse_mask(const char *s) {
+	uint64_t v = 0;
+	if (tam_parse_u64(s, strlen(s), 10, 0, &v) != 0 || v > UINT32_MAX)
+		return 0;
+	return (uint32_t)v;
+}
+
 static void copy_clip(char *dst, size_t dst_size, const char *src) {
 	if (!dst || dst_size == 0)
 		return;
@@ -160,9 +169,8 @@ const char *tk_key_label(const char *key, char *buf, size_t buflen) {
 	}
 
 	if (strncmp(key, "code:", 5) == 0 && isdigit((unsigned char)key[5])) {
-		char *end = NULL;
-		long code = strtol(key + 5, &end, 10);
-		if (end && *end == '\0') {
+		int64_t code = 0;
+		if (tam_parse_i64(key + 5, strlen(key + 5), 10, 0, &code) == 0) {
 			static const struct {
 				long code;
 				const char *name;
@@ -188,9 +196,8 @@ const char *tk_key_label(const char *key, char *buf, size_t buflen) {
 	}
 
 	if (strncmp(key, "mouse:", 6) == 0 && isdigit((unsigned char)key[6])) {
-		char *end = NULL;
-		long btn = strtol(key + 6, &end, 10);
-		if (end && *end == '\0') {
+		int64_t btn = 0;
+		if (tam_parse_i64(key + 6, strlen(key + 6), 10, 0, &btn) == 0) {
 			const char *mname = NULL;
 			if (btn == 272)
 				mname = "LEFT MOUSE BUTTON";
@@ -719,7 +726,7 @@ size_t tk_parse_hypr_binds(const char *text, tk_bind_t **out_binds) {
 				vbuf[vlen] = '\0';
 
 				if (klen == 7 && strncmp(p, "modmask", 7) == 0)
-					cur_mask = (uint32_t)strtoul(vbuf, NULL, 10);
+					cur_mask = parse_mask(vbuf);
 				else if (klen == 3 && strncmp(p, "key", 3) == 0)
 					copy_clip(cur_key, sizeof(cur_key), vbuf);
 				else if (klen == 7 && strncmp(p, "keycode", 7) == 0)
@@ -898,7 +905,7 @@ static size_t parse_commands_tsv(const char *text, cmd_scan_entry_t **out) {
 						mlen = sizeof(mbuf) - 1;
 					memcpy(mbuf, line, mlen);
 					mbuf[mlen] = '\0';
-					e->modmask = (uint32_t)strtoul(mbuf, NULL, 10);
+					e->modmask = parse_mask(mbuf);
 
 					size_t dlen = (size_t)(t2 - (t1 + 1));
 					if (dlen >= sizeof(e->desc))

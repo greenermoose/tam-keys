@@ -7,6 +7,11 @@ Updated: 2026-11-30, with the libtam 0.20.7 upgrade (libtam work/W36)
 
 STATE
 
+  0.2.7 on dev: numbers are parsed with libtam's strict tam_parse (libtam P04):
+  code:N and mouse:N keys, modmask fields, and --close-after-ms, which now
+  refuses a value that is not a whole number (atoi read '5x' as 5). The
+  natural-sort digit scanner in model.c keeps strtoull (it scans).
+
   0.2.6 on dev: keybindings JSON, keybindings-metadata.json and
   macros.json are read with libtam's tam_json as JSONC (libtam P06; Fred
   chose JSONC with errors reported, 2026-11-30). src/json.c is now a few
