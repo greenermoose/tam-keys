@@ -21,112 +21,69 @@ size_t tk_parse_custom_catalog(const char *json_text,
 	if (slen == 0 || slen > TK_MAX_TEXT)
 		return 0;
 
-	const char *p = tk_json_skip_ws(json_text);
-	if (*p != '[')
+	tam_json_t j;
+	if (!tk_json_begin_array(&j, json_text, slen))
 		return 0;
-	p++;
 
 	tk_custom_catalog_entry_t *list = calloc(TK_MAX_BINDS, sizeof(*list));
 	if (!list)
 		return 0;
 	size_t count = 0;
 
-	while (*p && count < TK_MAX_BINDS) {
-		p = tk_json_skip_ws(p);
-		if (*p == ']') {
-			p++;
-			break;
-		}
-		if (*p == ',') {
-			p++;
-			continue;
-		}
-		if (*p != '{') {
-			const char *next = tk_json_skip_value(p);
-			if (!next || next == p) {
-				free(list);
-				return 0;
-			}
-			p = tk_json_skip_ws(next);
-			if (*p != ',' && *p != ']') {
-				free(list);
-				return 0;
-			}
-			continue;
-		}
-		p++;
-
+	int r = 0;
+	while (count < TK_MAX_BINDS && (r = tk_json_next_object(&j)) == 1) {
 		tk_custom_catalog_entry_t item;
 		memset(&item, 0, sizeof(item));
 		bool has_mask = false, has_key = false, has_disp = false,
 		     has_arg = false, has_act = false, has_why = false,
 		     has_mnem = false;
 
-		while (*p) {
-			p = tk_json_skip_ws(p);
-			if (*p == '}') {
-				p++;
+		char kname[64];
+		tam_json_type_t ev;
+		int m;
+		while ((m = tk_json_next_member(&j, kname, sizeof(kname), &ev)) == 1) {
+			bool str = ev == TAM_JSON_STRING;
+			int64_t v;
+			if (strcmp(kname, "mask") == 0 && ev == TAM_JSON_NUMBER &&
+			    tk_json_i64(&j, &v)) {
+				item.mask = (uint32_t)v;
+				has_mask = true;
+			} else if (strcmp(kname, "key") == 0 && str) {
+				tk_json_str(&j, item.key, sizeof(item.key));
+				has_key = true;
+			} else if (strcmp(kname, "dispatcher") == 0 && str) {
+				tk_json_str(&j, item.dispatcher, sizeof(item.dispatcher));
+				has_disp = true;
+			} else if (strcmp(kname, "arg") == 0 && str) {
+				tk_json_str(&j, item.arg, sizeof(item.arg));
+				has_arg = true;
+			} else if (strcmp(kname, "action") == 0 && str) {
+				tk_json_str(&j, item.action, sizeof(item.action));
+				has_act = true;
+			} else if (strcmp(kname, "why") == 0 && str) {
+				tk_json_str(&j, item.why, sizeof(item.why));
+				has_why = true;
+			} else if (strcmp(kname, "mnemonic") == 0 && str) {
+				tk_json_str(&j, item.mnemonic, sizeof(item.mnemonic));
+				has_mnem = true;
+			} else if (!tk_json_skip_value(&j, ev)) {
+				m = -1;
 				break;
 			}
-			if (*p == ',') {
-				p++;
-				continue;
-			}
-			char kname[64] = "";
-			p = tk_json_parse_str(p, kname, sizeof(kname));
-			if (!p) {
-				free(list);
-				return 0;
-			}
-			p = tk_json_skip_ws(p);
-			if (*p != ':') {
-				free(list);
-				return 0;
-			}
-			p = tk_json_skip_ws(p + 1);
-
-			if (strcmp(kname, "mask") == 0 &&
-			    (isdigit((unsigned char)*p) || *p == '-')) {
-				char *end = NULL;
-				long v = strtol(p, &end, 10);
-				if (end && end != p) {
-					item.mask = (uint32_t)v;
-					has_mask = true;
-					p = end;
-				} else {
-					p = tk_json_skip_value(p);
-				}
-			} else if (strcmp(kname, "key") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, item.key, sizeof(item.key));
-				has_key = true;
-			} else if (strcmp(kname, "dispatcher") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, item.dispatcher, sizeof(item.dispatcher));
-				has_disp = true;
-			} else if (strcmp(kname, "arg") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, item.arg, sizeof(item.arg));
-				has_arg = true;
-			} else if (strcmp(kname, "action") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, item.action, sizeof(item.action));
-				has_act = true;
-			} else if (strcmp(kname, "why") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, item.why, sizeof(item.why));
-				has_why = true;
-			} else if (strcmp(kname, "mnemonic") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, item.mnemonic, sizeof(item.mnemonic));
-				has_mnem = true;
-			} else {
-				p = tk_json_skip_value(p);
-			}
-			if (!p) {
-				free(list);
-				return 0;
-			}
+		}
+		if (m < 0) {
+			free(list);
+			return 0;
 		}
 
 		if (has_mask && has_key && has_disp && has_arg &&
 		    has_act && has_why && has_mnem) {
 			list[count++] = item;
 		}
+	}
+	if (count < TK_MAX_BINDS && r < 0) {
+		free(list);
+		return 0;
 	}
 
 	if (count == 0) {

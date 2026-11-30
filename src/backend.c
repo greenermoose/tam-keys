@@ -10,6 +10,7 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
+#include "json.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,6 +113,9 @@ bool tk_backend_load_rows(bool include_static, tk_row_t **out_rows,
 		char *mtext = tam_fs_read(meta_path, TK_MAX_TEXT, &mlen);
 		if (mtext) {
 			ncustom = tk_parse_custom_catalog(mtext, &custom);
+			if (ncustom == 0 && tk_json_error()[0])
+				fprintf(stderr, "tam-keys: %s: %s; its descriptions are not used\n",
+				        meta_path, tk_json_error());
 			free(mtext);
 		}
 		free(meta_path);
@@ -155,6 +159,8 @@ bool tk_backend_load_rows(bool include_static, tk_row_t **out_rows,
 
 	tk_bind_t *parsed_binds = NULL;
 	size_t nparsed = tk_parse_binds(binds_text, &parsed_binds);
+	if (nparsed == 0 && binds_text && binds_text[0] == '[' && tk_json_error()[0])
+		fprintf(stderr, "tam-keys: keybindings JSON: %s\n", tk_json_error());
 	free(parsed_binds);
 	bool available = (nparsed > 0);
 
@@ -182,13 +188,16 @@ size_t tk_backend_load_macros(tk_macro_t **out_macros, char **out_raw_json) {
 		return 0;
 	}
 	char *text = tam_fs_read(path, TK_MAX_TEXT, NULL);
-	free(path);
 	if (!text) {
+		free(path);
 		if (out_raw_json)
 			*out_raw_json = strdup("[]\n");
 		return 0;
 	}
 	size_t count = tk_parse_macros(text, out_macros);
+	if (count == 0 && tk_json_error()[0])
+		fprintf(stderr, "tam-keys: %s: %s; no macros loaded\n", path, tk_json_error());
+	free(path);
 	if (out_raw_json)
 		*out_raw_json = tk_format_macros_json(*out_macros, count);
 	free(text);

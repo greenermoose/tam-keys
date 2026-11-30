@@ -763,41 +763,17 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 	if (slen == 0 || slen > TK_MAX_TEXT)
 		return 0;
 
-	const char *p = tk_json_skip_ws(text);
-	if (*p != '[')
+	tam_json_t j;
+	if (!tk_json_begin_array(&j, text, slen))
 		return 0;
-	p++;
 
 	tk_bind_t *list = calloc(TK_MAX_BINDS, sizeof(*list));
 	if (!list)
 		return 0;
 	size_t count = 0;
 
-	while (*p && count < TK_MAX_BINDS) {
-		p = tk_json_skip_ws(p);
-		if (*p == ']') {
-			p++;
-			break;
-		}
-		if (*p == ',') {
-			p++;
-			continue;
-		}
-		if (*p != '{') {
-			/* Skip non-object array element */
-			const char *next = tk_json_skip_value(p);
-			if (!next || next == p) {
-				free(list);
-				return 0;
-			}
-			p = tk_json_skip_ws(next);
-			if (*p != ',' && *p != ']') {
-				free(list);
-				return 0;
-			}
-			continue;
-		}
-		p++; /* inside object */
+	int r = 0;
+	while (count < TK_MAX_BINDS && (r = tk_json_next_object(&j)) == 1) {
 		uint32_t modmask = 0;
 		char key[TK_MAX_FIELD] = "";
 		char keycode[64] = "";
@@ -805,74 +781,47 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 		char disp[TK_MAX_KEY] = "";
 		char arg[TK_MAX_FIELD] = "";
 
-		while (*p) {
-			p = tk_json_skip_ws(p);
-			if (*p == '}') {
-				p++;
+		char kname[64];
+		tam_json_type_t ev;
+		int mr;
+		while ((mr = tk_json_next_member(&j, kname, sizeof(kname), &ev)) == 1) {
+			bool str = ev == TAM_JSON_STRING;
+			int64_t v;
+			if (strcmp(kname, "modmask") == 0) {
+				/* A number, or a decimal number in a string. */
+				if (ev == TAM_JSON_NUMBER && tk_json_i64(&j, &v)) {
+					modmask = (uint32_t)v;
+				} else if (str) {
+					char nbuf[32];
+					uint64_t u;
+					tk_json_str(&j, nbuf, sizeof(nbuf));
+					modmask = tam_parse_u64(nbuf, strlen(nbuf), 10, 0, &u) == 0
+					              ? (uint32_t)u : 0;
+				} else if (!tk_json_skip_value(&j, ev)) {
+					mr = -1;
+					break;
+				}
+			} else if (strcmp(kname, "key") == 0 && str) {
+				tk_json_str(&j, key, sizeof(key));
+			} else if (strcmp(kname, "keycode") == 0 && str) {
+				tk_json_str(&j, keycode, sizeof(keycode));
+			} else if (strcmp(kname, "keycode") == 0 && ev == TAM_JSON_NUMBER &&
+			           tk_json_i64(&j, &v) && v >= 0) {
+				snprintf(keycode, sizeof(keycode), "%lld", (long long)v);
+			} else if (strcmp(kname, "description") == 0 && str) {
+				tk_json_str(&j, desc, sizeof(desc));
+			} else if (strcmp(kname, "dispatcher") == 0 && str) {
+				tk_json_str(&j, disp, sizeof(disp));
+			} else if (strcmp(kname, "arg") == 0 && str) {
+				tk_json_str(&j, arg, sizeof(arg));
+			} else if (!tk_json_skip_value(&j, ev)) {
+				mr = -1;
 				break;
 			}
-			if (*p == ',') {
-				p++;
-				continue;
-			}
-			char kname[64] = "";
-			p = tk_json_parse_str(p, kname, sizeof(kname));
-			if (!p) {
-				free(list);
-				return 0;
-			}
-			p = tk_json_skip_ws(p);
-			if (*p != ':') {
-				free(list);
-				return 0;
-			}
-			p = tk_json_skip_ws(p + 1);
-
-			if (strcmp(kname, "modmask") == 0) {
-				if (*p == '"') {
-					char nbuf[32] = "";
-					p = tk_json_parse_str(p, nbuf, sizeof(nbuf));
-					if (!p) {
-						free(list);
-						return 0;
-					}
-					modmask = (uint32_t)strtoul(nbuf, NULL, 10);
-				} else {
-					char *end = NULL;
-					long val = strtol(p, &end, 10);
-					if (end && end != p) {
-						modmask = (uint32_t)val;
-						p = end;
-					} else {
-						p = tk_json_skip_value(p);
-					}
-				}
-			} else if (strcmp(kname, "key") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, key, sizeof(key));
-			} else if (strcmp(kname, "keycode") == 0) {
-				if (*p == '"') {
-					p = tk_json_parse_str(p, keycode, sizeof(keycode));
-				} else if (isdigit((unsigned char)*p)) {
-					char *end = NULL;
-					long kc = strtol(p, &end, 10);
-					snprintf(keycode, sizeof(keycode), "%ld", kc);
-					p = end;
-				} else {
-					p = tk_json_skip_value(p);
-				}
-			} else if (strcmp(kname, "description") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, desc, sizeof(desc));
-			} else if (strcmp(kname, "dispatcher") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, disp, sizeof(disp));
-			} else if (strcmp(kname, "arg") == 0 && *p == '"') {
-				p = tk_json_parse_str(p, arg, sizeof(arg));
-			} else {
-				p = tk_json_skip_value(p);
-			}
-			if (!p) {
-				free(list);
-				return 0;
-			}
+		}
+		if (mr < 0) {
+			free(list);
+			return 0;
 		}
 
 		tk_bind_t *b = &list[count++];
@@ -881,6 +830,10 @@ size_t tk_parse_json_binds(const char *text, tk_bind_t **out_binds) {
 		copy_clip(b->description, sizeof(b->description), desc);
 		copy_clip(b->dispatcher, sizeof(b->dispatcher), disp);
 		copy_clip(b->arg, sizeof(b->arg), arg);
+	}
+	if (count < TK_MAX_BINDS && r < 0) {
+		free(list);
+		return 0;
 	}
 
 	if (count == 0) {

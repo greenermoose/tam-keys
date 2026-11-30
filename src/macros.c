@@ -222,96 +222,46 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 	*out_macros = NULL;
 	if (!json_text || !*json_text)
 		return 0;
-	const char *p = tk_json_skip_ws(json_text);
-	if (*p != '[')
+	tam_json_t j;
+	if (!tk_json_begin_array(&j, json_text, strlen(json_text)))
 		return 0;
-	p++;
 
 	tk_macro_t *list = calloc(TK_MAX_BINDS, sizeof(*list));
 	if (!list)
 		return 0;
 	size_t count = 0;
 
-	while (*p && count < TK_MAX_BINDS) {
-		p = tk_json_skip_ws(p);
-		if (*p == ']') {
-			p++;
-			break;
-		}
-		if (*p == ',') {
-			p++;
-			continue;
-		}
-		if (*p != '{') {
-			const char *next = tk_json_skip_value(p);
-			if (!next || next == p) {
-				tk_macros_free(list, count);
-				return 0;
-			}
-			p = tk_json_skip_ws(next);
-			if (*p != ',' && *p != ']') {
-				tk_macros_free(list, count);
-				return 0;
-			}
-			continue;
-		}
-		p++;
-
+	int r = 0;
+	while (count < TK_MAX_BINDS && (r = tk_json_next_object(&j)) == 1) {
 		char *raw_key = NULL;
 		char *raw_desc = NULL;
 		char *raw_text = NULL;
 
-		while (*p) {
-			p = tk_json_skip_ws(p);
-			if (*p == '}') {
-				p++;
+		char kname[64];
+		tam_json_type_t ev;
+		int mr;
+		while ((mr = tk_json_next_member(&j, kname, sizeof(kname), &ev)) == 1) {
+			bool str = ev == TAM_JSON_STRING;
+			if (strcmp(kname, "key") == 0 && str) {
+				free(raw_key);
+				raw_key = tk_json_str_alloc(&j, TK_MAX_KEY);
+			} else if (strcmp(kname, "description") == 0 && str) {
+				free(raw_desc);
+				raw_desc = tk_json_str_alloc(&j, TK_MAX_FIELD);
+			} else if (strcmp(kname, "text") == 0 && str) {
+				free(raw_text);
+				raw_text = tk_json_str_alloc(&j, TK_MAX_MACRO_TEXT);
+			} else if (!tk_json_skip_value(&j, ev)) {
+				mr = -1;
 				break;
 			}
-			if (*p == ',') {
-				p++;
-				continue;
-			}
-			char *kname = NULL;
-			p = tk_json_parse_str_alloc(p, &kname, 64);
-			if (!p || !kname) {
-				free(kname);
-				free(raw_key);
-				free(raw_desc);
-				free(raw_text);
-				tk_macros_free(list, count);
-				return 0;
-			}
-			p = tk_json_skip_ws(p);
-			if (*p != ':') {
-				free(kname);
-				free(raw_key);
-				free(raw_desc);
-				free(raw_text);
-				tk_macros_free(list, count);
-				return 0;
-			}
-			p = tk_json_skip_ws(p + 1);
-
-			if (strcmp(kname, "key") == 0 && *p == '"') {
-				free(raw_key);
-				p = tk_json_parse_str_alloc(p, &raw_key, TK_MAX_KEY);
-			} else if (strcmp(kname, "description") == 0 && *p == '"') {
-				free(raw_desc);
-				p = tk_json_parse_str_alloc(p, &raw_desc, TK_MAX_FIELD);
-			} else if (strcmp(kname, "text") == 0 && *p == '"') {
-				free(raw_text);
-				p = tk_json_parse_str_alloc(p, &raw_text, TK_MAX_MACRO_TEXT);
-			} else {
-				p = tk_json_skip_value(p);
-			}
-			free(kname);
-			if (!p) {
-				free(raw_key);
-				free(raw_desc);
-				free(raw_text);
-				tk_macros_free(list, count);
-				return 0;
-			}
+		}
+		if (mr < 0) {
+			free(raw_key);
+			free(raw_desc);
+			free(raw_text);
+			tk_macros_free(list, count);
+			return 0;
 		}
 
 		char canon_key[TK_MAX_KEY] = "";
@@ -342,6 +292,11 @@ size_t tk_parse_macros(const char *json_text, tk_macro_t **out_macros) {
 		free(raw_key);
 		free(raw_desc);
 		free(raw_text);
+	}
+
+	if (count < TK_MAX_BINDS && r < 0) {
+		tk_macros_free(list, count);
+		return 0;
 	}
 
 	if (count == 0) {
