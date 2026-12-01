@@ -47,8 +47,12 @@ ifeq ($(UI),Ta)
 TAM_MACRO ?= $(or $(abspath $(wildcard ../tamlinux/src/commands/tam-macro/tam-macro)),tam-macro)
 ATOM_DIR ?= ../tam-atom
 ATOM_BUILD ?= $(ATOM_DIR)/build
-ATOM_LIB = $(ATOM_BUILD)/libatom.a
-ATOM_VERSION_H = $(ATOM_BUILD)/include/atom/version.h
+ATOM_PREFIX ?= $(HOME)/.local
+ATOM_LIB ?= $(if $(wildcard $(ATOM_DIR)/build/libatom.a),$(ATOM_DIR)/build/libatom.a,$(if $(wildcard $(ATOM_PREFIX)/lib/libatom.a),$(ATOM_PREFIX)/lib/libatom.a,$(ATOM_DIR)/build/libatom.a))
+ATOM_FROM_SIBLING := $(filter $(ATOM_DIR)/build/libatom.a,$(ATOM_LIB))
+ATOM_INCLUDE ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_DIR)/include,$(ATOM_PREFIX)/include)
+ATOM_VERSION_H ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_BUILD)/include/atom/version.h,$(ATOM_PREFIX)/include/atom/version.h)
+ATOM_INC_FLAGS = -I$(ATOM_INCLUDE) $(if $(ATOM_FROM_SIBLING),-I$(ATOM_BUILD)/include)
 UI_OBJS = $(OUT)/main.o $(OUT)/ui_atom.o
 UI_LIBS = $(ATOM_LIB)
 UI_DEPS = $(ATOM_LIB)
@@ -90,16 +94,22 @@ PPM_RUN = $(OUT)/tests/ppm_vrun
 all: $(OUT)/tam-keys
 
 ifeq ($(UI),Ta)
-# Always rebuild tam-atom before linking so a newer scroller.c cannot hide
-# behind a stale libatom.a (Availability thumb-drag regression).
+# Always rebuild sibling tam-atom before linking so a newer scroller.c cannot
+# hide behind a stale libatom.a (Availability thumb-drag regression). When
+# building against an installed ATOM_PREFIX (e.g. source-install), skip it.
+ifneq ($(ATOM_FROM_SIBLING),)
 ensure-atom:
 	$(MAKE) -C $(ATOM_DIR)
 
 $(ATOM_LIB) $(ATOM_VERSION_H): ensure-atom
 	@:
+else
+ensure-atom:
+	@:
+endif
 
 $(OUT)/ui_atom.o: $(ATOM_VERSION_H)
-$(OUT)/ui_atom.o: override CFLAGS += -I$(ATOM_DIR)/include -I$(ATOM_BUILD)/include
+$(OUT)/ui_atom.o: override CFLAGS += $(ATOM_INC_FLAGS)
 else
 $(PROTO_H): $(INHIBIT_XML)
 	@mkdir -p $(@D)
@@ -160,7 +170,7 @@ $(OUT)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
 ifeq ($(UI),Ta)
 $(OUT)/tests/test_atom_workflows: tests/test_atom_workflows.c src/ui_atom.c $(CORE_OBJS) $(ATOM_LIB) $(ATOM_VERSION_H) $(LIBTAM) Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -I$(ATOM_DIR)/include -I$(ATOM_BUILD)/include $(LDFLAGS) \
+	$(CC) $(CFLAGS) $(ATOM_INC_FLAGS) $(LDFLAGS) \
 		-o $@ $< $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM) -lm
 
 test: $(OUT)/tam-keys $(TEST_BINS) $(OUT)/tests/test_atom_workflows

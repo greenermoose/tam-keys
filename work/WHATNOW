@@ -3,9 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with the libtam 0.20.7 upgrade (libtam work/W36)
+Updated: 2026-12-01, with 0.2.8 (ATOM_PREFIX support for isolated source-install builds)
 
 STATE
+
+  0.2.8 on dev: Makefile supports ATOM_PREFIX for isolated Ta builds
+  (such as tamlinux source-install) when ../tam-atom is absent, while
+  preserving automatic sibling tam-atom rebuilds during local development.
 
   0.2.7 on dev: numbers are parsed with libtam's strict tam_parse (libtam P04):
   code:N and mouse:N keys, modmask fields, and --close-after-ms, which now
