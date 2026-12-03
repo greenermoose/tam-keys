@@ -179,7 +179,7 @@ size_t tk_filter_macros(const tk_macro_t *macros, size_t nmacros,
 
 /* ---- Live compositor & system backend (src/backend.c) ---- */
 
-/* Query live bindings from tam-pane ($TAM_PANE_SOCKET) or Hyprland fallback,
+/* Query live bindings from tam-pane ($TAM_PANE_SOCKET),
  * load user metadata from $XDG_CONFIG_HOME/tamlinux/keybindings-metadata.json,
  * and populate `*out_rows`. Returns true if compositor reported bindings. */
 bool tk_backend_load_rows(bool include_static, tk_row_t **out_rows,

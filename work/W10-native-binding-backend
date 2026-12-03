@@ -1,0 +1,19 @@
+NATIVE BINDING BACKEND
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Do an audit for any leftover hyprland or Quickshell code or mentions in docs. Tamlinux is now running on tam-pane. We should have no dependencies left on hyprland or Quickshell."
+  Fred: "Implement the plan."
+
+DONE
+
+  Read live bindings through tam-pane IPC. Keep file-based fixture loading and
+  the static catalog available when the live query is unavailable.
+
+HANDOFF
+
+  The backend test passed.

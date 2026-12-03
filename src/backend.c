@@ -3,7 +3,6 @@
  * Live compositor and file system backend using libtam:
  * - Connects directly to $TAM_PANE_SOCKET (or $XDG_RUNTIME_DIR/tam-pane/$WAYLAND_DISPLAY.sock)
  *   to query `binds` without spawning a shell.
- * - Falls back to `hyprctl binds` + `tam-menu-keybindings --scan` under Hyprland.
  * - Loads $XDG_CONFIG_HOME/tamlinux/keybindings-metadata.json and macros.json.
  * - Saves macros atomically through `tam-macro replace`.
  * - Resolves command executable paths via libtam's `tam_which()`.
@@ -22,10 +21,6 @@ static char *resolve_pane_socket_path(void) {
 	const char *explicit_sock = getenv("TAM_PANE_SOCKET");
 	if (explicit_sock && explicit_sock[0] != '\0')
 		return strdup(explicit_sock);
-
-	const char *hypr = getenv("HYPRLAND_INSTANCE_SIGNATURE");
-	if (hypr && hypr[0] != '\0')
-		return NULL;
 
 	const char *runtime = getenv("XDG_RUNTIME_DIR");
 	const char *wayland = getenv("WAYLAND_DISPLAY");
@@ -121,7 +116,7 @@ bool tk_backend_load_rows(bool include_static, tk_row_t **out_rows,
 		free(meta_path);
 	}
 
-	/* 2. Check test fixture override or query tam-pane / Hyprland */
+	/* 2. Check test fixture override or query tam-pane */
 	char *binds_text = NULL;
 	char *cmds_text = NULL;
 
@@ -136,24 +131,6 @@ bool tk_backend_load_rows(bool include_static, tk_row_t **out_rows,
 		if (sock) {
 			binds_text = query_pane_binds(sock);
 			free(sock);
-		}
-		if (!binds_text) {
-			const char *const hypr_argv[] = { "hyprctl", "binds", NULL };
-			tam_exec_result_t hres = tam_exec(hypr_argv, 4000);
-			if (hres.exit_code == 0 && hres.stdout_buf && hres.stdout_buf[0])
-				binds_text = strdup(hres.stdout_buf);
-			tam_exec_result_free(&hres);
-
-			if (binds_text) {
-				const char *scan_bin = getenv("TAMLINUX_KEYBINDINGS_SCAN");
-				if (!scan_bin || !*scan_bin)
-					scan_bin = "tam-menu-keybindings";
-				const char *const scan_argv[] = { scan_bin, "--scan", NULL };
-				tam_exec_result_t sres = tam_exec(scan_argv, 4000);
-				if (sres.exit_code == 0 && sres.stdout_buf)
-					cmds_text = strdup(sres.stdout_buf);
-				tam_exec_result_free(&sres);
-			}
 		}
 	}
 

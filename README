@@ -1,10 +1,8 @@
 TAM-KEYS - THE TAMLINUX KEYBINDING EXPLORER AND MACRO MANAGER
 
 tam-keys is Tamlinux's native graphical Keybinding Explorer and Text Macro
-Manager, built in C17 with tam-atom (Ta) and libtam. It replaces the
-Quickshell Keybinding Explorer service with a standalone Wayland client
-that queries live bindings over tam-pane's Unix socket IPC (with a
-Hyprland fallback), attaches curated and personal shortcut explanations,
+Manager, built in C17 with tam-atom (Ta) and libtam. The standalone
+Wayland client queries live bindings over tam-pane's Unix socket IPC, attaches curated and personal shortcut explanations,
 intercepts shortcuts safely in Capture Mode via the toolkit's shortcut
 inhibition, and manages Meta + Alt text expansion macros. A legacy EFL
 (Elementary) interface remains available with `make UI=efl`.
@@ -15,8 +13,7 @@ Follows the tam-idol 1.5.1 standard.
 WHAT IT DOES
 
   Shortcuts Explorer (Ctrl+1):
-    Reads live bindings from tam-pane ($TAM_PANE_SOCKET `binds` query) or
-    Hyprland (`hyprctl binds` plus the Lua config command scan). Joins
+    Reads live bindings from tam-pane ($TAM_PANE_SOCKET `binds` query). Joins
     each binding to the packaged explanation catalog (244 default entries)
     and optional user metadata in
     $XDG_CONFIG_HOME/tamlinux/keybindings-metadata.json only when the

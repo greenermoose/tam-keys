@@ -7,6 +7,8 @@ Updated: 2026-12-01, with 0.2.8 (ATOM_PREFIX support for isolated source-install
 
 STATE
 
+  W10 records native binding backend.
+
   0.2.8 on dev: Makefile supports ATOM_PREFIX for isolated Ta builds
   (such as tamlinux source-install) when ../tam-atom is absent, while
   preserving automatic sibling tam-atom rebuilds during local development.
