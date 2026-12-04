@@ -4,8 +4,7 @@ tam-keys is Tamlinux's native graphical Keybinding Explorer and Text Macro
 Manager, built in C17 with tam-atom (Ta) and libtam. The standalone
 Wayland client queries live bindings over tam-pane's Unix socket IPC, attaches curated and personal shortcut explanations,
 intercepts shortcuts safely in Capture Mode via the toolkit's shortcut
-inhibition, and manages Meta + Alt text expansion macros. A legacy EFL
-(Elementary) interface remains available with `make UI=efl`.
+inhibition, and manages Meta + Alt text expansion macros.
 
 Follows the tam-idol 1.5.1 standard.
 
@@ -58,16 +57,13 @@ BUILDING AND RUNNING
   $HOME/.local), and a built sibling tam-atom (libatom.a). ATOM_DIR and
   ATOM_BUILD override the toolkit source and build paths.
 
-    make              build build/atom/tam-keys (Ta, the default)
-    make UI=efl       build the legacy EFL interface in build/tam-keys
+    make              build build/tam-keys (Ta / tam-atom)
     make test         run unit tests and headless tam-pane checks
     make sanitize     build and run unit tests with ASan and UBSan
     make install      install to PREFIX (default $HOME/.local)
     make uninstall    remove the installed binary
     make clean        remove build/
 
-  The legacy EFL build also needs pkg-config, efl (elementary,
-  ecore-wl2), wayland-client, wayland-protocols, and libxkbcommon.
   plans/P05-ta-parity.md records the Ta parity trial.
 
   Command-line options:
