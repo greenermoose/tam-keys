@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Generated from BindingCatalog.js by tools/gen-catalog.py. */
+/* Generated from BindingCatalog.js by tools/gen-catalog.lua. */
 #ifndef TK_CATALOG_DATA_H
 #define TK_CATALOG_DATA_H
 

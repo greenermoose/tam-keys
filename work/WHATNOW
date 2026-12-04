@@ -3,9 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-01, with 0.2.8 (ATOM_PREFIX support for isolated source-install builds)
+Updated: 2026-12-04, with W11
 
 STATE
+
+  Ported the binding catalog generator to LuaJIT and jq.
+  It now takes a saved catalog explicitly because the original default
+  source was retired. Compared all 223 entries with the old generator.
 
   W10 records native binding backend.
 
