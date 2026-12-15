@@ -1,6 +1,10 @@
 # P04: Retire Quickshell Keybinding Explorer (1.0.0)
 
-**Status:** not started (planned; moves only on Fred's word)
+**Status:** partly overtaken. Quickshell and its keybindings
+service left Tamlinux in 0.7, released as 0.7.27. Under tam-pane,
+`tam-menu-keybindings` opens `tam-keys`. Still to do: its `--print` asks the
+retired shell service for rows and needs `tam-keys --print` instead. 1.0.0
+waits for Fred's word.
 
 ## Goal
 

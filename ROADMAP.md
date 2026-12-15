@@ -4,7 +4,7 @@
 Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
 and an opt-in EFL (Elementary) interface.
 
-- **Current version:** `0.2.7` (branch `dev`)
+- **Current version:** `0.2.8` (branch `dev`)
 - **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03–PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -16,7 +16,7 @@ and an opt-in EFL (Elementary) interface.
 | **PH01** | 0.1.x | Replicate the Quickshell Keybinding Explorer in C17 + EFL with `tam-pane` IPC, shortcut capture, and text macro management | [P01-parity-foundation.md](plans/P01-parity-foundation.md) | Done (2026-11-27) |
 | **PH02** | 0.2.x | Add physical keyboard layout visualizer (`fred.keyboard` board view) and `tam-pane` one-handed chord composer preview | [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md) | In progress |
 | **PH03** | 0.3.x | Browse per-application Tamlinux keymaps (`keys/keybindings.md`) and edit user bindings in the shared `libtam` format | [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md) | Planned |
-| **PH04** | 1.0.0 | Retire the Quickshell Keybinding Explorer service and make `tam-keys` Tamlinux's sole shortcut explorer (only on Fred's word) | [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md) | Planned |
+| **PH04** | 1.0.0 | Retire the Quickshell Keybinding Explorer service and make `tam-keys` Tamlinux's sole shortcut explorer (only on Fred's word) | [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md) | Quickshell is retired; 1.0.0 waits for PH02, PH03 and Fred |
 
 ## Decided
 
@@ -58,8 +58,12 @@ Fred decided these on 2026-11-27:
 | **0.2.2** | Show `v` + `VERSION` as a pill in the Ta header so Meta+K shows which build is running | Done (2026-11-28). |
 | **0.2.3** | Relink against rebuilt tam-atom 0.3.4 (B3 scroll translate) and always `make -C` atom before linking so Availability thumb drag cannot regress from a stale `libatom.a` | Done (2026-11-28). |
 | **0.2.4** | Inset Availability table content so labels clear the scroller focus ring | Done (2026-11-28). |
-| **0.2.5** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
-| **0.2.6** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
+| **0.2.5** | Build against `libtam` 0.20.7 | Done (2026-11-30) |
+| **0.2.6** | Read JSON with `libtam`'s `tam_json` as JSONC | Done (2026-11-30) |
+| **0.2.7** | Parse numbers with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
+| **0.2.8** | Support `ATOM_PREFIX` for isolated Ta builds | Done (2026-12-01) |
+| **0.2.9** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
+| **0.2.10** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
 
 ### Phase PH03: Cross-application keymaps and interactive rebinding (0.3.x) — [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md)
 
@@ -72,7 +76,7 @@ Fred decided these on 2026-11-27:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **1.0.0** | Remove `src/desktop/shell/services/keybindings/` from Quickshell and make `tam-keys` the sole Tamlinux shortcut explorer (only on Fred's word) | Planned |
+| **1.0.0** | Remove `src/desktop/shell/services/keybindings/` from Quickshell and make `tam-keys` the sole Tamlinux shortcut explorer (only on Fred's word) | Quickshell left Tamlinux in 0.7; the rest is planned |
 
 ## How a milestone is done
 

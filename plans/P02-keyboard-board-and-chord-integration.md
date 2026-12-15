@@ -1,6 +1,7 @@
 # P02: Physical keyboard board and chord composer view (0.2.x)
 
-**Status:** 0.2.4 insets the Availability table. Keyboard and chord views planned.
+**Status:** 0.2.8. The keyboard and chord views are planned as 0.2.9 and 0.2.10;
+0.2.5 to 0.2.8 went to other work.
 
 ## Goal
 
@@ -14,12 +15,12 @@ and a live `tam-pane` one-handed chord composer preview into `tam-keys`.
 - **0.2.2** Ta header version pill (`v` + `VERSION`).
 - **0.2.3** Relink against tam-atom 0.3.4; Makefile always rebuilds atom before linking.
 - **0.2.4** Inset Availability table content so labels clear the scroller focus ring.
-- **0.2.5** Physical keyboard layout canvas rendering
+- **0.2.9** Physical keyboard layout canvas rendering
   field-observed keyboard geometries (Lenovo Calliope, HP 15-f233wm, and
   generic 104-key fallback), tinting bound keys, highlighting pressed
   keys live, and listing orphan bindings (`F13`–`F24`, media keys not on
   the attached board).
-- **0.2.6** Live `tam-pane` one-handed chord composer viewer subscribing
+- **0.2.10** Live `tam-pane` one-handed chord composer viewer subscribing
   to `chord` events over `$TAM_PANE_SOCKET` to display the `Caps Lock` /
   `Right Alt` state machine (`pluripotent`, `building`, `caps_lock`) and
   matching commands.
@@ -44,4 +45,4 @@ and a live `tam-pane` one-handed chord composer preview into `tam-keys`.
 ## Open points
 
 - Whether `fred.keyboard` bar widget launches `tam-keys --section board`
-  once `0.2.5` lands.
+  once `0.2.9` lands.

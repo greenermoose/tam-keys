@@ -42,9 +42,9 @@ STATE
 
 NEXT
 
-  1. Build 0.2.5: the physical keyboard diagram tab with live evdev and
+  1. Build 0.2.9: the physical keyboard diagram tab with live evdev and
      XKB highlighting. See the phase 2 plan.
-  2. Build 0.2.6: the one-handed chord composer preview in the same
+  2. Build 0.2.10: the one-handed chord composer preview in the same
      plan.
 
 WAITING FOR FRED
