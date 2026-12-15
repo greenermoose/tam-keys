@@ -25,13 +25,6 @@ splits `action` into `dispatcher` and `arg` (mapping `spawn` to `exec` for
 catalog compatibility while preserving the display dispatcher), and uses
 `desc` as the human-readable description.
 
-## Hyprland fallback
-
-When running under Hyprland (`$HYPRLAND_INSTANCE_SIGNATURE` set),
-`src/backend.c` runs `hyprctl binds` and `tam-menu-keybindings --scan` via
-`tam_exec()` with a 5-second timeout and feeds both outputs to
-`tk_explorer_records()`.
-
 ## Wayland shortcut inhibition (`zwp_keyboard_shortcuts_inhibit_manager_v1`)
 
 In Capture Mode (**Try a shortcut** or Macro **Record key**):
