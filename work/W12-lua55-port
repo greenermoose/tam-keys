@@ -1,0 +1,31 @@
+W12 PORT TAM-KEYS CATALOG GENERATOR FROM LUAJIT TO LUA 5.5
+
+Date: 2026-12-17
+AI harness: Antigravity
+AI model: gemini-4-neon
+Commits: the commit that adds this record
+Continues: W11
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Port tam-keys's binding catalog generator shebang from LuaJIT 2.1 to
+  Lua 5.5 so tools/gen-catalog.lua runs unchanged under stock lua 5.5.1
+  and tam-moon 0.7.0.
+
+
+DONE
+
+  - Updated tools/gen-catalog.lua shebang from #!/usr/bin/env luajit to
+    #!/usr/bin/env lua.
+  - Rollback revision: bedd473.
+
+
+VERIFIED
+
+  - Generated a sample catalog header under luajit (baseline),
+    /usr/bin/lua 5.5.1, and tam-moon 0.7.0: diff -u byte-for-byte
+    identical across all three.
+  - find-51-habits: 0 sure hits; 0 active luajit references outside
+    work/ and AI-BLAME.md.

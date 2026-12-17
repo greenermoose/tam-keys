@@ -3,9 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-04, with W11
+Updated: 2026-12-17, with W12
 
 STATE
+
+  Ported tools/gen-catalog.lua from LuaJIT to Lua 5.5 (W12); verified
+  byte-for-byte identical output under stock /usr/bin/lua 5.5.1 and
+  tam-moon 0.7.0 (default: lua).
 
   Ported the binding catalog generator to LuaJIT and jq.
   It now takes a saved catalog explicitly because the original default
