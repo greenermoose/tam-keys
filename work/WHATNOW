@@ -3,7 +3,7 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W13
+Updated: 2026-12-18, with W14
 
 STATE
 
@@ -67,7 +67,7 @@ WATCH OUT
   - EFL expects a borderless opaque surface (arch/hidpi.md).
   - Agents test in isolated headless tam-pane. Real-seat workflows are
     part of Fred's desktop trial.
-  - Packaged Tamlinux may still pin an older EFL tam-keys until a
-    later candidate includes Ta-default with a tam-atom build dep.
+  - Tamlinux 0.8.5 (Run) and 0.8.6 (Test) both pin tam-keys 0.2.8
+    and tam-atom 0.5.1. Check older deliveries for their UI backend.
   - Ta make always recurses into ATOM_DIR; keep that sibling built or
     buildable.
