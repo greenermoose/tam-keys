@@ -8,6 +8,14 @@
 #   make uninstall  remove what install put there
 #   make clean      remove build/
 
+LUA ?= lua
+TIMING ?= 1
+export TIMING
+
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 LIBTAM_PREFIX ?= $(HOME)/.local
@@ -50,9 +58,13 @@ UI_DEPS = $(ATOM_LIB)
 TEST_NAMES = test_json test_model test_catalog test_macros test_backend
 TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))
 
-.PHONY: all test sanitize install uninstall clean ensure-atom
+.PHONY: all _all test _test sanitize _sanitize install _install uninstall _uninstall clean _clean ensure-atom
 
-all: $(OUT)/tam-keys
+all:
+	+@$(RUN_SESSION) "tam-keys: all" $(MAKE) --no-print-directory _all
+
+_all:
+	+@$(RUN_STAGE) "Build tam-keys" $(MAKE) --no-print-directory $(OUT)/tam-keys
 
 # Always rebuild sibling tam-atom before linking so a newer scroller.c cannot
 # hide behind a stale libatom.a (Availability thumb-drag regression). When
@@ -88,28 +100,40 @@ $(OUT)/tests/test_atom_workflows: tests/test_atom_workflows.c src/ui_atom.c $(CO
 	$(CC) $(CFLAGS) $(ATOM_INC_FLAGS) $(LDFLAGS) \
 		-o $@ $< $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM) -lm
 
-test: $(OUT)/tam-keys $(TEST_BINS) $(OUT)/tests/test_atom_workflows
-	@sh tests/test_atom_workflows.sh "$(OUT)/tests/test_atom_workflows" \
-		"$(TAM_MACRO)"
-	@for t in $(TEST_BINS); do echo "Running $$t..."; "$$t" || exit 1; done
-	@sh tests/test_atom_headless.sh "$(OUT)/tam-keys"
+test:
+	+@$(RUN_SESSION) "tam-keys: test" $(MAKE) --no-print-directory _test
+
+_test:
+	+@$(RUN_STAGE) "Build tam-keys and tests" $(MAKE) --no-print-directory $(OUT)/tam-keys $(TEST_BINS) $(OUT)/tests/test_atom_workflows
+	@$(RUN_STAGE) "Workflow tests" sh tests/test_atom_workflows.sh "$(OUT)/tests/test_atom_workflows" "$(TAM_MACRO)"
+	@$(RUN_STAGE) "Unit tests" sh -c 'for t in "$$@"; do echo "Running $$t..."; "$$t" || exit 1; done' _ $(TEST_BINS)
+	@$(RUN_STAGE) "Headless checks" sh tests/test_atom_headless.sh "$(OUT)/tam-keys"
 
 SAN = $(B)/sanitize
 sanitize:
-	$(MAKE) B=$(SAN) CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" \
-		LDFLAGS="-fsanitize=address,undefined" \
-		$(addprefix $(SAN)/tests/,$(TEST_NAMES))
-	@for t in $(addprefix $(SAN)/tests/,$(TEST_NAMES)); do \
-		echo "Running $$t..."; "$$t" || exit 1; \
-	done
+	+@$(RUN_SESSION) "tam-keys: sanitize" $(MAKE) --no-print-directory _sanitize
 
-install: $(OUT)/tam-keys
-	install -Dm755 $(OUT)/tam-keys $(DESTDIR)$(BINDIR)/tam-keys
+_sanitize:
+	+@$(RUN_STAGE) "Build sanitized tests" $(MAKE) --no-print-directory B=$(SAN) CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" $(addprefix $(SAN)/tests/,$(TEST_NAMES))
+	@$(RUN_STAGE) "Sanitized unit tests" sh -c 'for t in "$$@"; do echo "Running $$t..."; "$$t" || exit 1; done' _ $(addprefix $(SAN)/tests/,$(TEST_NAMES))
+
+install:
+	+@$(RUN_SESSION) "tam-keys: install" $(MAKE) --no-print-directory _install
+
+_install:
+	+@$(RUN_STAGE) "Build tam-keys" $(MAKE) --no-print-directory $(OUT)/tam-keys
+	@$(RUN_STAGE) "Install tam-keys" install -Dm755 $(OUT)/tam-keys $(DESTDIR)$(BINDIR)/tam-keys
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/tam-keys
+	+@$(RUN_SESSION) "tam-keys: uninstall" $(MAKE) --no-print-directory _uninstall
+
+_uninstall:
+	@$(RUN_STAGE) "Uninstall tam-keys" rm -f $(DESTDIR)$(BINDIR)/tam-keys
 
 clean:
-	rm -rf build
+	+@$(RUN_SESSION) "tam-keys: clean" $(MAKE) --no-print-directory _clean
+
+_clean:
+	@$(RUN_STAGE) "Remove build output" rm -rf build
 
 -include $(CORE_OBJS:.o=.d) $(UI_OBJS:.o=.d)

@@ -3,9 +3,12 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-17, with W12
+Updated: 2026-12-18, with W13
 
 STATE
+
+  Adopted tam-idol 1.8.1 standard (W13): added tools/make-timer.lua and
+  wired Makefile targets to the 1.8.0 Make script timing standard.
 
   Ported tools/gen-catalog.lua from LuaJIT to Lua 5.5 (W12); verified
   byte-for-byte identical output under stock /usr/bin/lua 5.5.1 and

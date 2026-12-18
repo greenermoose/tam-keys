@@ -6,7 +6,7 @@ Wayland client queries live bindings over tam-pane's Unix socket IPC, attaches c
 intercepts shortcuts safely in Capture Mode via the toolkit's shortcut
 inhibition, and manages Meta + Alt text expansion macros.
 
-Follows the tam-idol 1.5.1 standard.
+Follows the tam-idol 1.8.1 standard.
 
 
 WHAT IT DOES
