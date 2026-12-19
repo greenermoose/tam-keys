@@ -67,7 +67,7 @@ WATCH OUT
   - EFL expects a borderless opaque surface (arch/hidpi.md).
   - Agents test in isolated headless tam-pane. Real-seat workflows are
     part of Fred's desktop trial.
-  - Tamlinux 0.8.5 (Run) and 0.8.6 (Test) both pin tam-keys 0.2.8
-    and tam-atom 0.5.1. Check older deliveries for their UI backend.
+  - Tamlinux 0.8.7 (Run) pins tam-keys 0.2.8 and tam-atom 0.5.1.
+    Check older deliveries for their UI backend.
   - Ta make always recurses into ATOM_DIR; keep that sibling built or
     buildable.
