@@ -52,8 +52,10 @@ ATOM_INCLUDE ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_DIR)/include,$(ATOM_PREFIX)/inc
 ATOM_VERSION_H ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_BUILD)/include/atom/version.h,$(ATOM_PREFIX)/include/atom/version.h)
 ATOM_INC_FLAGS = -I$(ATOM_INCLUDE) $(if $(ATOM_FROM_SIBLING),-I$(ATOM_BUILD)/include)
 UI_OBJS = $(OUT)/main.o $(OUT)/ui_atom.o
-UI_LIBS = $(ATOM_LIB)
-UI_DEPS = $(ATOM_LIB)
+# Ta matches Compose sequences with libtam-keymap, beside libtam.a.
+LIBTAM_KEYMAP ?= $(dir $(LIBTAM))libtam-keymap.a
+UI_LIBS = $(ATOM_LIB) $(LIBTAM_KEYMAP)
+UI_DEPS = $(ATOM_LIB) $(LIBTAM_KEYMAP)
 
 TEST_NAMES = test_json test_model test_catalog test_macros test_backend
 TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))
@@ -95,10 +97,10 @@ $(OUT)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM)
 
-$(OUT)/tests/test_atom_workflows: tests/test_atom_workflows.c src/ui_atom.c $(CORE_OBJS) $(ATOM_LIB) $(ATOM_VERSION_H) $(LIBTAM) Makefile
+$(OUT)/tests/test_atom_workflows: tests/test_atom_workflows.c src/ui_atom.c $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM_KEYMAP) $(ATOM_VERSION_H) $(LIBTAM) Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(ATOM_INC_FLAGS) $(LDFLAGS) \
-		-o $@ $< $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM) -lm
+		-o $@ $< $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM_KEYMAP) $(LIBTAM) -lm
 
 test:
 	+@$(RUN_SESSION) "tam-keys: test" $(MAKE) --no-print-directory _test
