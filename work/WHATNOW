@@ -3,9 +3,11 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W14
+Updated: 2026-12-19, with W15
 
 STATE
+
+  0.2.9 on dev (W15): links libtam-keymap.a for tam-atom 0.6.0.
 
   Adopted tam-idol 1.8.1 standard (W13): added tools/make-timer.lua and
   wired Makefile targets to the 1.8.0 Make script timing standard.

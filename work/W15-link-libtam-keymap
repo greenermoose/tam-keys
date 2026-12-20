@@ -1,0 +1,22 @@
+W15 LINKED LIBTAM-KEYMAP
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Do plan P37 of the tamlinux repo."
+
+DONE
+
+  - 0.2.9: link libtam-keymap.a, because tam-atom 0.6.0 uses it to match
+    Compose sequences. The program's own code did not change.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Needs libtam 0.31.1 and tam-atom 0.6.0 or later.
