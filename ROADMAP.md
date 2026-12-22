@@ -69,7 +69,7 @@ Fred decided these on 2026-11-27:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.0** | Application keymap browser reading `keys/keybindings.md` and standard `Ctrl`/`Alt` maps across `tam-pane`, `tam-last`, `tam-clam`, `tam-edit`, `tam-file`, `tam-view`, `tam-clif`, and `tam` | Planned |
+| **0.3.0** | Browse effective application keymaps and standard `Ctrl`/`Alt` maps, linking to `keys/keybindings.md` for explanations | Planned |
 | **0.3.1** | Interactive user shortcut rebinding with 3-physical-key ceiling validation and collision checks | Planned |
 
 ### Phase PH04: Retire Quickshell Keybinding Explorer (1.0.0) — [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md)
@@ -77,6 +77,12 @@ Fred decided these on 2026-11-27:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **1.0.0** | Remove `src/desktop/shell/services/keybindings/` from Quickshell and make `tam-keys` the sole Tamlinux shortcut explorer (only on Fred's word) | Quickshell left Tamlinux in 0.7; the rest is planned |
+
+## Proposed keyboard work · [P03](plans/P03-app-keymaps-and-rebinding.md)
+
+Use one searchable catalog for actions and text macros. The [composer
+preview](plans/P02-keyboard-board-and-chord-integration.md) shows the same
+next keys. Verify stale edits and conflicts before switching writers. No version assigned to this proposal.
 
 ## How a milestone is done
 

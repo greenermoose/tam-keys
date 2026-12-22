@@ -4,9 +4,9 @@
 
 ## Goal
 
-Extend `tam-keys` from desktop compositor shortcuts to browse every
-Tamlinux application's `keys/keybindings.md` and edit user keybindings in
-the shared `libtam` binding format.
+Browse effective desktop and application actions. Link their human
+explanations in `keys/keybindings.md`. Edit overrides through shared
+validation and show what actually wins in each context.
 
 ## Versions
 
@@ -22,6 +22,21 @@ the shared `libtam` binding format.
   terminals swallow: `Alt+Left`, `Alt+Right` and `Alt+F1` to `Alt+F12`
   (kernel VT switching), and `Alt+[` and `Alt+]` (they send `ESC [` and
   `ESC ]`, which start CSI and OSC sequences).
+
+## Proposed shared catalog (Tamlinux P40, unscheduled)
+
+- Extend the existing macro editor. Search by title, ID or trigger and
+  show every route, scope, conflicts and delivery limits together.
+  Distinguish commands from literal text. Keep previews local and explicit.
+- `src/backend.c` currently reads JSON directly and saves through
+  `tam-macro replace`. Switch both operations together to the versioned
+  catalog and writer. Preserve concurrent-edit protection. Never write
+  an old snapshot over sequence or abbreviation fields.
+- Capture a chord, show both sides of a conflict and require explicit
+  replacement. Test a renamed macro reached by chord, sequence and search,
+  failed reload, a stale save and unavailable engine. Compare the results
+  with the CLI, compositor and tam-clif context records. The application
+  remains responsible for its own commands.
 
 ## Acceptance
 

@@ -32,6 +32,14 @@ and a live `tam-pane` one-handed chord composer preview into `tam-keys`.
 - Hovering or clicking a key on the diagram filters and inspects all
   chords bound to that physical keycode or symbol.
 
+## Proposed composer preview (Tamlinux P40, unscheduled)
+
+Use tam-pane's active generation, pending steps, available continuations
+and exit hint. Render the same titles and unavailable reasons as the
+composer. Clear on cancellation, focus change, lock or stale generation.
+Never subscribe to surrounding text or abbreviation keystrokes. Verify
+matching next keys and prompt clearing against recorded composer events.
+
 ## Dependencies
 
 - None beyond PH01.

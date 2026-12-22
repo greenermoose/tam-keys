@@ -3,9 +3,12 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-19, with W15
+Updated: 2026-12-21, with W16
 
 STATE
+
+  W16. P02 and P03 share composer hints and effective bindings.
+  Keyboard work remains unscheduled.
 
   0.2.9 on dev (W15): links libtam-keymap.a for tam-atom 0.6.0.
 
