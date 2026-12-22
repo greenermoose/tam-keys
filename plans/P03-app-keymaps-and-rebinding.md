@@ -1,6 +1,7 @@
-# P03: Cross-application keymaps and interactive rebinding (0.3.x)
+# P03: One place to find and change keys (0.3.x)
 
-**Status:** not started (planned)
+**Status:** planned, 0.3.0 to 0.3.3. Next: KB11, after libtam KB08 and
+tam-twig KB10.
 
 ## Goal
 
@@ -8,35 +9,79 @@ Browse effective desktop and application actions. Link their human
 explanations in `keys/keybindings.md`. Edit overrides through shared
 validation and show what actually wins in each context.
 
-## Versions
+## Design
 
-- **0.3.0** Application keymap browser indexing the standard `Ctrl` and
-  `Alt` maps across `tam-pane`, `tam-last`, `tam-clam`, `tam-edit`,
-  `tam-file`, `tam-view`, `tam-clif`, and `tam`. `tam-clif` adds
-  per-context maps (`[default]`, `[messages]`, `[view]`, `[compose]`),
-  so the browser groups an app's bindings by context.
-- **0.3.1** Interactive user rebinding editor enforcing the
-  three-physical-key ceiling, modifier ownership contract (`Meta` for
-  desktop, `Meta+Alt` for macros, `Ctrl`/`Alt` for apps), and collision
-  checks. Collision checks also refuse keys the Linux console or
-  terminals swallow: `Alt+Left`, `Alt+Right` and `Alt+F1` to `Alt+F12`
-  (kernel VT switching), and `Alt+[` and `Alt+]` (they send `ESC [` and
-  `ESC ]`, which start CSI and OSC sequences).
+- The actions file is the single source. Read and save it through libtam,
+  never by writing an old snapshot over newer fields.
+- Meta belongs to the desktop, Meta+Alt to macros, Ctrl and Alt to
+  applications. Bindings use at most three physical keys.
+- Refuse keys the Linux console or terminals swallow: `Alt+Left`,
+  `Alt+Right`, `Alt+F1` to `Alt+F12`, `Alt+[` and `Alt+]`.
+- tam-clif has four contexts, so application keys are grouped by context.
+- An application stays responsible for its own commands.
 
-## Proposed shared catalog (Tamlinux P40, unscheduled)
+## Slices
 
-- Extend the existing macro editor. Search by title, ID or trigger and
-  show every route, scope, conflicts and delivery limits together.
-  Distinguish commands from literal text. Keep previews local and explicit.
-- `src/backend.c` currently reads JSON directly and saves through
-  `tam-macro replace`. Switch both operations together to the versioned
-  catalog and writer. Preserve concurrent-edit protection. Never write
-  an old snapshot over sequence or abbreviation fields.
-- Capture a chord, show both sides of a conflict and require explicit
-  replacement. Test a renamed macro reached by chord, sequence and search,
-  failed reload, a stale save and unavailable engine. Compare the results
-  with the CLI, compositor and tam-clif context records. The application
-  remains responsible for its own commands.
+One prompt does one slice. Take the first `todo` slice whose needs are done.
+The [slice
+order](https://github.com/greenermoose/tamlinux/blob/dev/plans/P40-keyboard-actions.md#slice-order)
+covers the other repositories. If other work has taken a version, use the
+next free one and keep the KB number.
+
+### KB11 — Search and edit actions in one place (0.3.0)
+
+- **Status:** todo
+- **Who:** agent
+- **Needs:** KB08, KB10
+- **Claim:** src/backend.c, src/macros.c, src/model.c, src/ui_atom.c,
+  include/, tests/
+- **Do:** Read the actions file when it exists and macros.json when it does
+  not. Search by title, ID or trigger. Show every way to reach an action,
+  its context, conflicts and why it may be unavailable. Save through the
+  libtam writer and refuse a stale edit. Mark commands apart from text.
+- **Check:** make test, including the headless Ta workflow test.
+- **Done when:** One edited signature changes for every route. Adding a
+  taken chord names both owners and needs an explicit replacement. A stale
+  save loses nothing.
+
+### KB14 — Preview the composer live (0.3.1)
+
+- **Status:** todo
+- **Who:** agent
+- **Needs:** KB11, KB13
+- **Claim:** src/, tests/
+- **Do:** Subscribe to tam-pane's chord events and show the same steps, next
+  keys and titles. Clear on cancel, focus change, lock and reload. Never
+  subscribe to typed text.
+- **Check:** make test with recorded composer events.
+- **Done when:** The preview matches the recorded composer state at every
+  step and clears with it.
+
+### KB24 — Browse application keys (0.3.2)
+
+- **Status:** todo
+- **Who:** agent
+- **Needs:** KB14
+- **Claim:** src/, tests/, arch/
+- **Do:** Read each application's effective bindings from its own records
+  option, grouped by context. Skip programs that do not offer one and say
+  so. Link to the written explanation in keys/keybindings.md.
+- **Check:** make test with recorded output from two applications.
+- **Done when:** The list shows what is really bound after user changes.
+  Applications keep ownership of their commands.
+
+### KB25 — Change key bindings (0.3.3)
+
+- **Status:** todo
+- **Who:** agent
+- **Needs:** KB24
+- **Claim:** src/, tests/
+- **Do:** Capture a chord, check the three-key limit, modifier ownership and
+  keys that consoles swallow, show conflicts, then save through the libtam
+  writer.
+- **Check:** make test, including stale and refused edits.
+- **Done when:** Comments and other bindings survive a save. Refusals name
+  the rule. Undo restores the previous binding.
 
 ## Acceptance
 
@@ -47,15 +92,8 @@ validation and show what actually wins in each context.
 
 ## Dependencies
 
-- Shared `libtam` keybinding parser (`tam_key`). Key names already
-  parse with `tam_key_name_parse`; the file format does not exist yet.
-- A small shared `binds.ini` reader in libtam, built on the existing
-  `tam_ini` callback parser and `tam_key_name_parse`: `[context]`
-  sections, `Key = widget` lines, `unbind`, and `Meta+` chords refused.
-  tam-clif and tam-keys both use it.
-- Live records from each app instead of parsing Markdown: an app
-  prints its effective bindings (defaults plus user overrides), in the
-  style of `tam-keys --records`, so the browser shows what is really
+- libtam's action parser and writer (libtam P10).
+- A records option in each application, so the list shows what is really
   bound. `keys/keybindings.md` stays the human explanation.
 
 ## Risks
@@ -65,8 +103,5 @@ validation and show what actually wins in each context.
 
 ## Open points
 
-- Exact file path convention for per-app user keymap overrides.
-  Proposed: `$XDG_CONFIG_HOME/tamlinux/<app>/binds.ini`, which tam-clif
-  already plans (tam-clif `keys/keybindings.md`).
-- The name and output format of the per-app records option (for
-  example `--binds`).
+- The name of the records option, for example `--binds`. Settle it in KB26
+  or KB24, whichever comes first.

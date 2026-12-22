@@ -3,12 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-21, with W16
+Updated: 2026-12-21, with W17
 
 STATE
 
-  W16. P02 and P03 share composer hints and effective bindings.
-  Keyboard work remains unscheduled.
+  W17 (documents only). Keyboard slices are in
+  plans/P03-app-keymaps-and-rebinding.md.
+  KB11 waits for libtam KB08 and tam-twig KB10.
 
   0.2.9 on dev (W15): links libtam-keymap.a for tam-atom 0.6.0.
 
@@ -54,7 +55,7 @@ STATE
 
 NEXT
 
-  1. Build 0.2.9: the physical keyboard diagram tab with live evdev and
+  1. Build 0.2.10: the physical keyboard diagram tab with live evdev and
      XKB highlighting. See the phase 2 plan.
   2. Build 0.2.10: the one-handed chord composer preview in the same
      plan.

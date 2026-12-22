@@ -62,15 +62,17 @@ Fred decided these on 2026-11-27:
 | **0.2.6** | Read JSON with `libtam`'s `tam_json` as JSONC | Done (2026-11-30) |
 | **0.2.7** | Parse numbers with `libtam`'s strict `tam_parse` | Done (2026-11-30) |
 | **0.2.8** | Support `ATOM_PREFIX` for isolated Ta builds | Done (2026-12-01) |
-| **0.2.9** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
-| **0.2.10** | Live `tam-pane` one-handed chord composer state preview (`Caps Lock` / `Right Alt` state machine and command filter) | Planned |
+| **0.2.9** | Link libtam-keymap for Ta's shared Compose matcher | Done |
+| **0.2.10** | Physical keyboard diagram tab rendering field-observed layouts (Lenovo Calliope, HP 15-f233wm, generic 104-key) with live evdev/XKB key highlighting and orphan-binding drawer | Planned |
 
 ### Phase PH03: Cross-application keymaps and interactive rebinding (0.3.x) — [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.0** | Browse effective application keymaps and standard `Ctrl`/`Alt` maps, linking to `keys/keybindings.md` for explanations | Planned |
-| **0.3.1** | Interactive user shortcut rebinding with 3-physical-key ceiling validation and collision checks | Planned |
+| **0.3.0** | Search and edit actions in one place (KB11) | Planned |
+| **0.3.1** | Preview the composer live (KB14) | Planned |
+| **0.3.2** | Browse application keys (KB24) | Planned |
+| **0.3.3** | Change key bindings (KB25) | Planned |
 
 ### Phase PH04: Retire Quickshell Keybinding Explorer (1.0.0) — [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md)
 
@@ -78,11 +80,10 @@ Fred decided these on 2026-11-27:
 | --- | --- | --- |
 | **1.0.0** | Remove `src/desktop/shell/services/keybindings/` from Quickshell and make `tam-keys` the sole Tamlinux shortcut explorer (only on Fred's word) | Quickshell left Tamlinux in 0.7; the rest is planned |
 
-## Proposed keyboard work · [P03](plans/P03-app-keymaps-and-rebinding.md)
+## Next slice
 
-Use one searchable catalog for actions and text macros. The [composer
-preview](plans/P02-keyboard-board-and-chord-integration.md) shows the same
-next keys. Verify stale edits and conflicts before switching writers. No version assigned to this proposal.
+The keyboard slices are PH03, in [P03](plans/P03-app-keymaps-and-rebinding.md).
+Say "Do the next work slice for tam-keys" to continue.
 
 ## How a milestone is done
 
