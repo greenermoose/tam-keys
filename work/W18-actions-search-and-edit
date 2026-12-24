@@ -1,0 +1,47 @@
+W18 ACTIONS SEARCH AND EDIT (KB11, 0.3.0)
+
+Date: 2026-12-24
+AI harness: Antigravity CLI
+AI model: Gemini
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice for tam-keys" (approved plan).
+  Slice KB11 from plans/P03-app-keymaps-and-rebinding.md.
+
+DONE
+
+  Linked libtam-actions.a in Makefile (and updated TAM_MACRO default to
+  ../tam-twig/src/commands/tam-macro/build/tam-macro).
+
+  Added shared keyboard actions support (0.3.0) in include/tam_keys.h,
+  src/macros.c, src/model.c, src/backend.c, src/ui_atom.c, and src/main.c:
+  - Reads the merged actions file via libtam-actions when the user actions
+    file exists ($TAMLINUX_ACTIONS_FILE or $XDG_CONFIG_HOME/tamlinux/actions),
+    and keeps legacy macros.json + tam-macro replace unchanged when it does
+    not.
+  - Searches actions by title, ID, context, kind, or any trigger (chord,
+    sequence, compose, token), and enriches compositor action:<id> rows in
+    the Shortcuts tab.
+  - Displays every route to reach an action, its context, live tam-pane
+    Lua conflicts and hash mismatches, and unavailability reasons; marks
+    commands clearly apart from literal text.
+  - Saves through libtam-actions's preservation-first writer with atomic
+    write and tam-pane reload, refusing stale edits without losing
+    anything and refusing taken chords until explicit replacement (naming
+    both owners).
+  - Accepts --section actions alongside --section shortcuts|macros.
+
+  Added unit tests (tests/test_macros.c, tests/test_backend.c), offscreen
+  Ta workflow tests (tests/test_atom_workflows.c, .sh), and updated
+  tests/test_atom_headless.sh to map --section actions at 1.00 and 1.25
+  scales. Verified with make test and make sanitize (all passing).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  KB11 is done (0.3.0). KT3 is now ready for Fred. Next tam-keys slice is
+  KB14 (0.3.1), which waits for tam-pane KB13 (ready now).

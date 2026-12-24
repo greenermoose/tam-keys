@@ -80,8 +80,59 @@ static void test_macro_model(void) {
 	tk_macros_free(macros, n);
 }
 
+static void test_actions_model(void) {
+	tk_action_t items[2];
+	memset(items, 0, sizeof(items));
+
+	snprintf(items[0].id, sizeof(items[0].id), "signature");
+	snprintf(items[0].title, sizeof(items[0].title), "Signature");
+	snprintf(items[0].context, sizeof(items[0].context), "editor");
+	items[0].kind = TAM_ACTION_TEXT;
+	snprintf(items[0].primary_trigger, sizeof(items[0].primary_trigger), "Meta+Alt+m");
+	snprintf(items[0].all_triggers, sizeof(items[0].all_triggers), "Meta+Alt+m, z q, :sig");
+	items[0].text = strdup("Best wishes, Sam");
+	tk_action_build_unavailable(&items[0], "aaa", "bbb");
+	assert(strstr(items[0].unavailable_reason, "older actions file") != NULL);
+	assert(strstr(items[0].unavailable_reason, "non-sensitive") != NULL);
+
+	snprintf(items[1].id, sizeof(items[1].id), "run-backup");
+	snprintf(items[1].title, sizeof(items[1].title), "Run Backup");
+	snprintf(items[1].context, sizeof(items[1].context), "desktop");
+	items[1].kind = TAM_ACTION_COMMAND;
+	items[1].disabled = true;
+	snprintf(items[1].primary_trigger, sizeof(items[1].primary_trigger), "Search only");
+	snprintf(items[1].command_display, sizeof(items[1].command_display), "backup --now");
+	tk_action_build_unavailable(&items[1], "aaa", "aaa");
+	assert(strstr(items[1].unavailable_reason, "Disabled") != NULL);
+
+	/* Search by title, ID, trigger, and kind */
+	tk_action_t *filt = NULL;
+	size_t nf = tk_filter_actions(items, 2, "signature", &filt);
+	assert(nf == 1 && strcmp(filt[0].id, "signature") == 0);
+	tk_actions_list_free(filt, nf);
+
+	nf = tk_filter_actions(items, 2, ":sig", &filt);
+	assert(nf == 1 && strcmp(filt[0].id, "signature") == 0);
+	tk_actions_list_free(filt, nf);
+
+	nf = tk_filter_actions(items, 2, "z q", &filt);
+	assert(nf == 1 && strcmp(filt[0].id, "signature") == 0);
+	tk_actions_list_free(filt, nf);
+
+	nf = tk_filter_actions(items, 2, "Meta+Alt+m", &filt);
+	assert(nf == 1 && strcmp(filt[0].id, "signature") == 0);
+	tk_actions_list_free(filt, nf);
+
+	nf = tk_filter_actions(items, 2, "command", &filt);
+	assert(nf == 1 && strcmp(filt[0].id, "run-backup") == 0);
+	tk_actions_list_free(filt, nf);
+
+	free(items[0].text);
+}
+
 int main(void) {
 	test_macro_model();
+	test_actions_model();
 	printf("test_macros: all checks passed\n");
 	return 0;
 }

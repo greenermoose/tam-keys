@@ -3,13 +3,21 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-21, with W17
+Updated: 2026-12-24, with W18
 
 STATE
 
+  0.3.0 on dev (W18, KB11): reads the shared actions file through
+  libtam-actions when it exists and falls back to macros.json when it
+  does not. Searches by title, ID, or trigger; shows all routes,
+  context, conflicts (including live tam-pane Lua conflicts and hash
+  mismatch), and unavailability reasons; marks commands apart from
+  literal text; saves through libtam-actions with explicit conflict
+  replacement naming both owners and stale-file protection.
+  KB14 waits for tam-pane KB13.
+
   W17 (documents only). Keyboard slices are in
   plans/P03-app-keymaps-and-rebinding.md.
-  KB11 waits for libtam KB08 and tam-twig KB10.
 
   0.2.9 on dev (W15): links libtam-keymap.a for tam-atom 0.6.0.
 

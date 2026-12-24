@@ -404,3 +404,239 @@ size_t tk_filter_macros(const tk_macro_t *macros, size_t nmacros,
 	*out_filtered = out;
 	return count;
 }
+
+/* ---- Shared keyboard actions (KB11) ---- */
+
+const char *tk_action_kind_label(enum tam_action_kind kind) {
+	switch (kind) {
+	case TAM_ACTION_TEXT:     return "Text";
+	case TAM_ACTION_TEMPLATE: return "Template";
+	case TAM_ACTION_COMMAND:  return "Command";
+	case TAM_ACTION_FORWARD:  return "Forward";
+	}
+	return "Action";
+}
+
+void tk_action_format_trigger(const struct tam_action_trigger *trig,
+                              tk_action_trigger_t *out) {
+	if (!trig || !out)
+		return;
+	memset(out, 0, sizeof(*out));
+	out->kind = trig->kind;
+	out->replace = trig->replace;
+
+	switch (trig->kind) {
+	case TAM_ACTION_TRIGGER_CHORD:
+		if (tam_actions_format_key(&trig->chord, out->spec, sizeof(out->spec)) < 0)
+			snprintf(out->spec, sizeof(out->spec), "(invalid chord)");
+		snprintf(out->label, sizeof(out->label), "Chord: %.120s (held or composer)",
+		         out->spec);
+		break;
+
+	case TAM_ACTION_TRIGGER_SEQUENCE: {
+		size_t pos = 0;
+		size_t lpos = (size_t)snprintf(out->label, sizeof(out->label), "Sequence: ");
+		for (uint8_t i = 0; i < trig->sequence.count; i++) {
+			char step[64];
+			if (tam_actions_format_key(&trig->sequence.steps[i],
+			                           step, sizeof(step)) < 0)
+				snprintf(step, sizeof(step), "?");
+			if (i > 0 && pos + 1 < sizeof(out->spec))
+				out->spec[pos++] = ' ';
+			int n = snprintf(out->spec + pos, sizeof(out->spec) - pos, "%s", step);
+			if (n > 0)
+				pos += (size_t)n < sizeof(out->spec) - pos
+				       ? (size_t)n : sizeof(out->spec) - pos - 1;
+			if (lpos < sizeof(out->label)) {
+				int ln = snprintf(out->label + lpos, sizeof(out->label) - lpos,
+				                  "%s%s", i > 0 ? " -> " : "", step);
+				if (ln > 0)
+					lpos += (size_t)ln < sizeof(out->label) - lpos
+					        ? (size_t)ln : sizeof(out->label) - lpos - 1;
+			}
+		}
+		out->spec[pos] = '\0';
+		break;
+	}
+
+	case TAM_ACTION_TRIGGER_COMPOSE: {
+		size_t pos = 0;
+		for (uint8_t i = 0; i < trig->compose.count; i++) {
+			char sym[64];
+			if (tam_keysym_to_name(trig->compose.syms[i], sym, sizeof(sym)) < 0)
+				snprintf(sym, sizeof(sym), "0x%x",
+				         (unsigned)trig->compose.syms[i]);
+			if (i > 0 && pos + 1 < sizeof(out->spec))
+				out->spec[pos++] = ' ';
+			int n = snprintf(out->spec + pos, sizeof(out->spec) - pos, "%s", sym);
+			if (n > 0)
+				pos += (size_t)n < sizeof(out->spec) - pos
+				       ? (size_t)n : sizeof(out->spec) - pos - 1;
+		}
+		out->spec[pos] = '\0';
+		snprintf(out->label, sizeof(out->label), "Compose: %.120s", out->spec);
+		break;
+	}
+
+	case TAM_ACTION_TRIGGER_TOKEN:
+		snprintf(out->spec, sizeof(out->spec), "%s",
+		         trig->token ? trig->token : "");
+		snprintf(out->label, sizeof(out->label), "Token: %.120s + Space",
+		         out->spec);
+		break;
+	}
+}
+
+static void append_reason(char *buf, size_t cap, const char *msg) {
+	if (!buf || cap == 0 || !msg || !*msg)
+		return;
+	size_t cur = strlen(buf);
+	size_t mlen = strlen(msg);
+	if (cur == 0) {
+		size_t n = mlen < cap - 1 ? mlen : cap - 1;
+		memcpy(buf, msg, n);
+		buf[n] = '\0';
+	} else if (cur + 2 < cap) {
+		size_t avail = cap - cur - 1;
+		buf[cur++] = ';';
+		buf[cur++] = ' ';
+		avail -= 2;
+		size_t n = mlen < avail ? mlen : avail;
+		memcpy(buf + cur, msg, n);
+		buf[cur + n] = '\0';
+	}
+}
+
+void tk_action_build_unavailable(tk_action_t *action,
+                                 const char *file_sha256,
+                                 const char *pane_sha256) {
+	if (!action)
+		return;
+	action->unavailable_reason[0] = '\0';
+
+	if (action->disabled)
+		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),
+		              "Disabled (pending review)");
+
+	if (action->conflict[0])
+		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),
+		              action->conflict);
+
+	if (pane_sha256 && pane_sha256[0] && file_sha256 && file_sha256[0] &&
+	    strcmp(pane_sha256, file_sha256) != 0) {
+		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),
+		              "Compositor is running an older actions file (reload needed)");
+	}
+
+	if (strcmp(action->context, "editor") == 0) {
+		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),
+		              "Requires a non-sensitive text editor (inactive on lock screen or password fields)");
+	}
+
+	bool has_token = false;
+	for (size_t i = 0; i < action->ntriggers; i++) {
+		if (action->triggers[i].kind == TAM_ACTION_TRIGGER_TOKEN)
+			has_token = true;
+	}
+	if (has_token) {
+		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),
+		              "Typed token expansion requires tam-input in an eligible editor");
+	}
+}
+
+void tk_actions_list_free(tk_action_t *actions, size_t count) {
+	if (!actions)
+		return;
+	for (size_t i = 0; i < count; i++) {
+		free(actions[i].triggers);
+		free(actions[i].text);
+	}
+	free(actions);
+}
+
+void tk_actions_state_free(tk_actions_state_t *state) {
+	if (!state)
+		return;
+	free(state->expected_user_raw);
+	tk_actions_list_free(state->items, state->count);
+	memset(state, 0, sizeof(*state));
+}
+
+static bool clone_action(const tk_action_t *src, tk_action_t *dst) {
+	*dst = *src;
+	dst->triggers = NULL;
+	dst->text = NULL;
+	if (src->ntriggers > 0) {
+		dst->triggers = calloc(src->ntriggers, sizeof(*dst->triggers));
+		if (!dst->triggers)
+			return false;
+		memcpy(dst->triggers, src->triggers, src->ntriggers * sizeof(*dst->triggers));
+	}
+	if (src->text) {
+		dst->text = strdup(src->text);
+		if (!dst->text) {
+			free(dst->triggers);
+			dst->triggers = NULL;
+			return false;
+		}
+	}
+	return true;
+}
+
+size_t tk_filter_actions(const tk_action_t *actions, size_t count,
+                         const char *query, tk_action_t **out_filtered) {
+	*out_filtered = NULL;
+	if (!actions || count == 0)
+		return 0;
+
+	char qbuf[TK_MAX_FIELD];
+	snprintf(qbuf, sizeof(qbuf), "%s", query ? query : "");
+	const char *words[32];
+	size_t nwords = 0;
+	char *saveptr = NULL;
+	for (char *tok = strtok_r(qbuf, " \t\r\n", &saveptr);
+	     tok && nwords < 32;
+	     tok = strtok_r(NULL, " \t\r\n", &saveptr)) {
+		words[nwords++] = tok;
+	}
+
+	tk_action_t *out = calloc(count, sizeof(*out));
+	if (!out)
+		return 0;
+	size_t n = 0;
+
+	for (size_t i = 0; i < count; i++) {
+		const tk_action_t *a = &actions[i];
+		const char *klabel = tk_action_kind_label(a->kind);
+		bool match = true;
+		for (size_t w = 0; w < nwords; w++) {
+			const char *wd = words[w];
+			if (!contains_icase(a->id, wd) &&
+			    !contains_icase(a->title, wd) &&
+			    !contains_icase(a->context, wd) &&
+			    !contains_icase(a->all_triggers, wd) &&
+			    !contains_icase(a->primary_trigger, wd) &&
+			    !contains_icase(klabel, wd) &&
+			    !contains_icase(a->text, wd) &&
+			    !contains_icase(a->command_display, wd) &&
+			    !contains_icase(a->forward_key, wd)) {
+				match = false;
+				break;
+			}
+		}
+		if (!match)
+			continue;
+		if (!clone_action(a, &out[n])) {
+			tk_actions_list_free(out, n);
+			return 0;
+		}
+		n++;
+	}
+
+	if (n == 0) {
+		free(out);
+		return 0;
+	}
+	*out_filtered = out;
+	return n;
+}

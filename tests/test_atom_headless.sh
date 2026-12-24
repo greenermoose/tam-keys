@@ -5,7 +5,8 @@ set -eu
 bin=$1
 repo=$(cd "$(dirname "$0")/.." && pwd)
 pane=${TAM_PANE_BIN:-"$repo/../tam-pane/build/tam-pane"}
-config="$repo/../tamlinux/src/desktop/session/tam-pane.lua"
+config="$repo/../tam-twig/src/desktop/session/tam-pane.lua"
+[ -f "$config" ] || config="$repo/../tamlinux/src/desktop/session/tam-pane.lua"
 if [ ! -x "$pane" ] || [ ! -f "$config" ]; then
 	echo "test_atom_headless: tam-pane or its config is unavailable; skipping"
 	exit 0
@@ -64,11 +65,23 @@ cat >"$tmp/macros.json" <<'JSON'
 [{"key":"J","description":"Café <&>","text":"Line one: café\nLine two: 日本語"}]
 JSON
 cp "$tmp/macros.json" "$tmp/expected.json"
+cat >"$tmp/actions" <<'ACTIONS'
+version 1
+action signature
+  title Signature
+  context editor
+  chord Meta+Alt+m
+  sequence m s
+  token :sig
+  text Best wishes, Sam
+end
+ACTIONS
 : >"$tmp/empty-binds"
 printf '[]\n' >"$tmp/empty-macros.json"
 
 unset HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY DISPLAY TAM_PANE_SOCKET
 unset TAM_KEYS_BINDS_FILE TAMLINUX_MACROS_FILE TAMLINUX_KEYBINDINGS_METADATA
+unset TAMLINUX_ACTIONS_FILE TAMLINUX_ACTIONS_SYS_DIR TAMLINUX_ACTIONS_LOCAL_DIR
 unset ATOM_THEME ATOM_FONT_SANS ATOM_FONT_SANS_BOLD ATOM_FONT_MONO ATOM_FONT_ICONS
 
 for scale in 1.00 1.25; do
@@ -98,6 +111,7 @@ for scale in 1.00 1.25; do
 		fail "headless output was not configured at scale $scale"
 	check_section shortcuts
 	check_section macros TAMLINUX_MACROS_FILE="$tmp/macros.json"
+	check_section actions TAMLINUX_ACTIONS_FILE="$tmp/actions" TAMLINUX_ACTIONS_SYS_DIR="" TAMLINUX_ACTIONS_LOCAL_DIR=""
 	check_section shortcuts TAM_KEYS_BINDS_FILE="$tmp/empty-binds"
 	check_section macros TAMLINUX_MACROS_FILE="$tmp/empty-macros.json"
 	cmp "$tmp/macros.json" "$tmp/expected.json"

@@ -108,11 +108,97 @@ int main(int argc, char **argv)
 	delete_confirmed(NULL, true, &app);
 	assert(app.nmacros == 1 && strcmp(app.all_macros[0].key, "L") == 0);
 
+	/* ---- KB11: Actions file mode workflow ---- */
+	const char *actions_file = getenv("TAMLINUX_ACTIONS_FILE_TEST");
+	assert(actions_file && *actions_file);
+	write_fixture(actions_file,
+		"version 1\n"
+		"# User comment preserved on save\n"
+		"action signature\n"
+		"  title Signature\n"
+		"  context editor\n"
+		"  chord Meta+Alt+m\n"
+		"  sequence m s\n"
+		"  token :sig\n"
+		"  text Best wishes, Sam\n"
+		"end\n"
+		"\n"
+		"action deploy-cmd\n"
+		"  title Deploy script\n"
+		"  context desktop\n"
+		"  command /usr/bin/true\n"
+		"  disabled\n"
+		"end\n");
+	assert(setenv("TAMLINUX_ACTIONS_FILE", actions_file, 1) == 0);
+	assert(setenv("TAMLINUX_ACTIONS_SYS_DIR", "", 1) == 0);
+	assert(setenv("TAMLINUX_ACTIONS_LOCAL_DIR", "", 1) == 0);
+	reload(NULL, &app);
+	assert(app.actions.active && app.actions.count == 2);
+
+	/* Search by trigger (:sig), ID (signature), and kind (command) */
+	assert(atom_entry_text_set(app.macros.search, ":sig") == 0);
+	filter_macros(NULL, &app);
+	assert(app.nfiltered_actions == 1 && strcmp(app.filtered_actions[0].id, "signature") == 0);
+
+	assert(atom_entry_text_set(app.macros.search, "deploy-cmd") == 0);
+	filter_macros(NULL, &app);
+	assert(app.nfiltered_actions == 1 && app.filtered_actions[0].kind == TAM_ACTION_COMMAND);
+
+	assert(atom_entry_text_set(app.macros.search, "") == 0);
+	filter_macros(NULL, &app);
+	assert(app.nfiltered_actions == 2);
+
+	/* Edit signature once -> updates text for all routes (chord, sequence, token) */
+	atom_list_selected_set(app.macros.list, 0);
+	edit_macro(NULL, &app);
+	assert(app.editing && strcmp(app.original_id, "signature") == 0);
+	assert(atom_entry_text_set(app.draft_text, "Warm regards, Sam") == 0);
+	save_macro(NULL, &app);
+	assert(!app.editing);
+	assert(strcmp(app.actions.items[0].text, "Warm regards, Sam") == 0);
+	assert(app.actions.items[0].ntriggers == 3);
+
+	/* Adding a taken chord names both owners and requires explicit replacement */
+	new_macro(NULL, &app);
+	assert(atom_entry_text_set(app.draft_id, "greeting") == 0);
+	assert(atom_entry_text_set(app.draft_description, "Greeting") == 0);
+	assert(atom_entry_text_set(app.draft_key, "Meta+Alt+m") == 0);
+	assert(atom_entry_text_set(app.draft_text, "Hello there") == 0);
+	save_macro(NULL, &app);
+	assert(app.editing && app.pending_replace);
+	assert(strstr(atom_label_text_get(app.draft_error), "greeting") != NULL);
+	assert(strstr(atom_label_text_get(app.draft_error), "signature") != NULL);
+	replace_action(NULL, &app);
+	assert(!app.editing && app.actions.count == 3);
+
+	/* Stale edit refuses and preserves both external file and user draft */
+	edit_macro(NULL, &app);
+	assert(app.editing);
+	assert(atom_entry_text_set(app.draft_text, "Unsaved draft text") == 0);
+	write_fixture(actions_file,
+		"version 1\n"
+		"action external\n"
+		"  title External\n"
+		"  context editor\n"
+		"  chord Meta+Alt+x\n"
+		"  text External body\n"
+		"end\n");
+	save_macro(NULL, &app);
+	assert(app.editing);
+	assert(strstr(atom_label_text_get(app.draft_error), "changed in another window") != NULL);
+	assert(strcmp(atom_entry_text_get(app.draft_text), "Unsaved draft text") == 0);
+	cancel_editor(NULL, &app);
+	reload(NULL, &app);
+	assert(app.actions.count == 1 && strcmp(app.actions.items[0].id, "external") == 0);
+
 	atom_shutdown();
 	free(app.rows);
 	free(app.filtered);
 	free(app.expected_macros);
+	free(app.draft_extra_triggers);
 	tk_macros_free(app.all_macros, app.nmacros);
 	tk_macros_free(app.filtered_macros, app.nfiltered_macros);
+	tk_actions_list_free(app.filtered_actions, app.nfiltered_actions);
+	tk_actions_state_free(&app.actions);
 	puts("test_atom_workflows: all checks passed");
 }

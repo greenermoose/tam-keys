@@ -10,11 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <tam.h>
-#include <tam.h>
-/* Built and tested against libtam 0.20.7 (libtam work/W36). */
-#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
-    (TAM_VERSION_MINOR == 20 && TAM_VERSION_PATCH < 7))
-#error "tam-keys needs libtam 0.20.7 or later"
+/* Built and tested against libtam 0.35.0+ (libtam-actions.a, KB08). */
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 35
+#error "tam-keys needs libtam 0.35.0 or later"
 #endif
 
 static void print_usage(FILE *fp) {
@@ -22,12 +20,12 @@ static void print_usage(FILE *fp) {
 		"usage: tam-keys [options]\n"
 		"\n"
 		"Options:\n"
-		"  --section shortcuts|macros   open directly to the given section\n"
-		"  --print, -p                  print formatted 'combo -> action' list\n"
-		"  --records                    print 'display\\tdispatcher\\targ' rows\n"
-		"  --close-after-ms MS          auto-close window after MS (for tests)\n"
-		"  --version, -v                print version\n"
-		"  --help, -h                   print this help message\n");
+		"  --section shortcuts|actions|macros  open directly to the given section\n"
+		"  --print, -p                         print formatted 'combo -> action' list\n"
+		"  --records                           print 'display\\tdispatcher\\targ' rows\n"
+		"  --close-after-ms MS                 auto-close window after MS (for tests)\n"
+		"  --version, -v                       print version\n"
+		"  --help, -h                          print this help message\n");
 }
 
 int main(int argc, char **argv) {

@@ -1,7 +1,7 @@
 # P03: One place to find and change keys (0.3.x)
 
-**Status:** planned, 0.3.0 to 0.3.3. Next: KB11, after libtam KB08 and
-tam-twig KB10.
+**Status:** in progress, 0.3.0 to 0.3.3. KB11 (`0.3.0`) is done. Next:
+KB14, after tam-pane KB13.
 
 ## Goal
 
@@ -30,7 +30,7 @@ next free one and keep the KB number.
 
 ### KB11 — Search and edit actions in one place (0.3.0)
 
-- **Status:** todo
+- **Status:** done 2026-12-24, 0.3.0 ([W18](../work/W18-actions-search-and-edit))
 - **Who:** agent
 - **Needs:** KB08, KB10
 - **Claim:** src/backend.c, src/macros.c, src/model.c, src/ui_atom.c,

@@ -35,9 +35,18 @@ struct app {
 	tk_macro_t *all_macros, *filtered_macros;
 	size_t nmacros, nfiltered_macros;
 	char *expected_macros;
-	bool bindings_available, updating, editing;
-	atom_widget *draft_key, *draft_description, *draft_text, *draft_error, *key_status;
-	char original_key[TK_MAX_KEY], delete_key[TK_MAX_KEY];
+	tk_actions_state_t actions;
+	tk_action_t *filtered_actions;
+	size_t nfiltered_actions;
+	atom_widget *new_macro_btn;
+	bool bindings_available, updating, editing, pending_replace;
+	atom_widget *draft_id, *draft_key, *draft_sequence, *draft_token;
+	atom_widget *draft_description, *draft_text, *draft_error, *key_status, *replace_btn;
+	char original_key[TK_MAX_KEY], original_id[TAM_ACTIONS_MAX_ID + 1];
+	char draft_context[64], delete_key[TK_MAX_KEY];
+	enum tam_action_kind draft_kind;
+	tk_action_trigger_t *draft_extra_triggers;
+	size_t ndraft_extra_triggers;
 
 	bool recording, capture_requested, has_match;
 	uint32_t recorded_code;
@@ -105,13 +114,30 @@ static const tk_macro_t *selected_macro(const struct app *app)
 	return i < app->nfiltered_macros ? &app->filtered_macros[i] : NULL;
 }
 
+static const tk_action_t *selected_action(const struct app *app)
+{
+	size_t i = atom_list_selected_get(app->macros.list);
+	return (app->actions.active && i < app->nfiltered_actions)
+		? &app->filtered_actions[i] : NULL;
+}
+
 static void copy_selected(atom_widget *w, void *data)
 {
 	struct app *app = data;
 	const tk_row_t *r = selected_shortcut(app);
-	const tk_macro_t *m = selected_macro(app);
-	const char *text = app->view == MACROS ? (m ? m->text : NULL) :
-		(r && r->arg[0] ? r->arg : NULL);
+	const char *text = NULL;
+	if (app->view == MACROS) {
+		if (app->actions.active) {
+			const tk_action_t *a = selected_action(app);
+			if (a && (a->kind == TAM_ACTION_TEXT || a->kind == TAM_ACTION_TEMPLATE))
+				text = a->text;
+		} else {
+			const tk_macro_t *m = selected_macro(app);
+			text = m ? m->text : NULL;
+		}
+	} else {
+		text = (r && r->arg[0]) ? r->arg : NULL;
+	}
 	if (text)
 		atom_label_text_set(app->status, atom_clipboard_set(w, text) == 0 ?
 			"Copied to clipboard" : "Clipboard unavailable");
@@ -160,8 +186,28 @@ static void render_shortcut(atom_widget *detail, const tk_row_t *r)
 	atom_box_padding_set(tags, 0);
 	label(tags, r->group, "pill", false);
 	label(tags, r->dispatcher[0] ? r->dispatcher : "internal", "badge", false);
+	if (r->is_action) {
+		label(tags, r->is_command ? "Command" : "Text",
+			r->is_command ? "danger" : "pill", false);
+		if (r->context[0])
+			label(tags, r->context, "badge", false);
+	}
 	label(detail, r->does, "heading", true);
+	if (r->is_action && r->action_id[0]) {
+		char idline[TAM_ACTIONS_MAX_ID + 16];
+		snprintf(idline, sizeof(idline), "ID: %s", r->action_id);
+		label(detail, idline, "muted", true);
+	}
 	chord(detail, r->chord, r->chord_len);
+	if (r->is_action && r->all_triggers[0])
+		label(card(detail, "All routes"), r->all_triggers, NULL, true);
+	if (r->conflict[0] || r->unavailable_reason[0]) {
+		atom_widget *status = card(detail, "Availability & Conflicts");
+		if (r->conflict[0])
+			label(status, r->conflict, "danger", true);
+		if (r->unavailable_reason[0])
+			label(status, r->unavailable_reason, "muted", true);
+	}
 	label(card(detail, "Action"), r->explanation[0] ? r->explanation :
 		"No additional explanation is available for this action.", NULL, true);
 	atom_widget *reason = card(detail, "Why this shortcut");
@@ -180,6 +226,15 @@ static void render_shortcut(atom_widget *detail, const tk_row_t *r)
 static void macro_key_changed(atom_widget *w, void *data)
 {
 	struct app *app = data;
+	if (app->actions.active) {
+		app->pending_replace = false;
+		if (app->replace_btn)
+			atom_visible_set(app->replace_btn, false);
+		const char *raw = atom_entry_text_get(w);
+		atom_label_text_set(app->key_status,
+			(raw && *raw) ? "Checked on Save" : "Optional (leave blank for search-only or sequence/token)");
+		return;
+	}
 	char key[TK_MAX_KEY], conflict[TK_MAX_FIELD];
 	tk_macro_key_identity(atom_entry_text_get(w), key, sizeof(key));
 	const char *status = *key ? "Available" : "Enter a key";
@@ -202,7 +257,16 @@ static void macro_key_changed(atom_widget *w, void *data)
 static void close_editor(struct app *app)
 {
 	app->editing = false;
+	app->pending_replace = false;
 	app->original_key[0] = '\0';
+	app->original_id[0] = '\0';
+	app->draft_id = NULL;
+	app->draft_sequence = NULL;
+	app->draft_token = NULL;
+	app->replace_btn = NULL;
+	free(app->draft_extra_triggers);
+	app->draft_extra_triggers = NULL;
+	app->ndraft_extra_triggers = 0;
 	atom_disabled_set(app->macros.search, false);
 	atom_disabled_set(app->macros.list, false);
 	macro_details(NULL, app);
@@ -241,10 +305,110 @@ static bool write_macros(struct app *app, const char *original, const tk_macro_t
 	return saved;
 }
 
+static void trim_copy(char *dst, size_t cap, const char *src)
+{
+	if (!dst || cap == 0)
+		return;
+	dst[0] = '\0';
+	if (!src)
+		return;
+	while (*src && isspace((unsigned char)*src))
+		src++;
+	size_t len = strlen(src);
+	while (len > 0 && isspace((unsigned char)src[len - 1]))
+		len--;
+	if (len >= cap)
+		len = cap - 1;
+	memcpy(dst, src, len);
+	dst[len] = '\0';
+}
+
+static void derive_action_id(const char *title, const char *chord_text,
+                             char *out, size_t cap)
+{
+	const char *src = (title && *title) ? title : chord_text;
+	size_t pos = 0;
+	bool last_sep = false;
+	for (const char *p = src; p && *p && pos + 1 < cap; p++) {
+		unsigned char c = (unsigned char)*p;
+		if (isalnum(c)) {
+			out[pos++] = (char)tolower(c);
+			last_sep = false;
+		} else if ((c == '-' || c == '_' || c == '.' || isspace(c)) &&
+		           pos > 0 && !last_sep) {
+			out[pos++] = '-';
+			last_sep = true;
+		}
+	}
+	while (pos > 0 && (out[pos - 1] == '-' || out[pos - 1] == '_' || out[pos - 1] == '.'))
+		pos--;
+	out[pos] = '\0';
+	if (pos == 0)
+		snprintf(out, cap, "custom-action");
+}
+
+static void save_action_impl(struct app *app, bool allow_replace)
+{
+	tk_action_edit_t edit;
+	memset(&edit, 0, sizeof(edit));
+	trim_copy(edit.id, sizeof(edit.id),
+	          app->draft_id ? atom_entry_text_get(app->draft_id) : app->original_id);
+	trim_copy(edit.title, sizeof(edit.title), atom_entry_text_get(app->draft_description));
+	trim_copy(edit.chord, sizeof(edit.chord), atom_entry_text_get(app->draft_key));
+	if (app->draft_sequence)
+		trim_copy(edit.sequence, sizeof(edit.sequence),
+		          atom_entry_text_get(app->draft_sequence));
+	if (app->draft_token)
+		trim_copy(edit.token, sizeof(edit.token),
+		          atom_entry_text_get(app->draft_token));
+	if (!edit.id[0])
+		derive_action_id(edit.title, edit.chord, edit.id, sizeof(edit.id));
+	snprintf(edit.context, sizeof(edit.context), "%s",
+	         app->draft_context[0] ? app->draft_context : "editor");
+	edit.kind = app->draft_kind;
+	edit.text = atom_entry_text_get(app->draft_text);
+	edit.extra_triggers = app->draft_extra_triggers;
+	edit.nextra_triggers = app->ndraft_extra_triggers;
+
+	char error[TK_MAX_FIELD];
+	bool needs_replace = false;
+	if (!tk_backend_save_action(&app->actions, app->rows, app->nrows,
+	                            &edit, allow_replace, &needs_replace,
+	                            error, sizeof(error))) {
+		atom_label_text_set(app->draft_error, error);
+		app->pending_replace = needs_replace;
+		if (app->replace_btn)
+			atom_visible_set(app->replace_btn, needs_replace);
+		return;
+	}
+
+	char saved_id[TAM_ACTIONS_MAX_ID + 1];
+	snprintf(saved_id, sizeof(saved_id), "%s", edit.id);
+	close_editor(app);
+	reload(NULL, app);
+	for (size_t i = 0; i < app->nfiltered_actions; i++) {
+		if (strcmp(app->filtered_actions[i].id, saved_id) == 0) {
+			atom_list_selected_set(app->macros.list, i);
+			break;
+		}
+	}
+	atom_focus(app->macros.list);
+}
+
+static void replace_action(atom_widget *w, void *data)
+{
+	(void)w;
+	save_action_impl(data, true);
+}
+
 static void save_macro(atom_widget *w, void *data)
 {
 	(void)w;
 	struct app *app = data;
+	if (app->actions.active) {
+		save_action_impl(app, false);
+		return;
+	}
 	tk_macro_t item = {0};
 	tk_macro_key_identity(atom_entry_text_get(app->draft_key), item.key, sizeof(item.key));
 	item.text = (char *)atom_entry_text_get(app->draft_text);
@@ -274,6 +438,85 @@ static void save_macro(atom_widget *w, void *data)
 		}
 	}
 	atom_focus(app->macros.list);
+}
+
+static void open_action_editor(struct app *app, const tk_action_t *action)
+{
+	if (app->editing || app->view != MACROS)
+		return;
+	app->editing = true;
+	app->pending_replace = false;
+	snprintf(app->original_id, sizeof(app->original_id), "%s", action ? action->id : "");
+	snprintf(app->draft_context, sizeof(app->draft_context), "%s",
+	         (action && action->context[0]) ? action->context : "editor");
+	app->draft_kind = action ? action->kind : TAM_ACTION_TEXT;
+	free(app->draft_extra_triggers);
+	app->draft_extra_triggers = NULL;
+	app->ndraft_extra_triggers = 0;
+
+	const char *first_chord = "";
+	const char *first_seq = "";
+	const char *first_tok = "";
+	if (action && action->ntriggers > 0) {
+		app->draft_extra_triggers = calloc(action->ntriggers, sizeof(*app->draft_extra_triggers));
+		for (size_t i = 0; i < action->ntriggers; i++) {
+			const tk_action_trigger_t *t = &action->triggers[i];
+			if (t->kind == TAM_ACTION_TRIGGER_CHORD && !first_chord[0]) {
+				first_chord = t->spec;
+			} else if (t->kind == TAM_ACTION_TRIGGER_SEQUENCE && !first_seq[0]) {
+				first_seq = t->spec;
+			} else if (t->kind == TAM_ACTION_TRIGGER_TOKEN && !first_tok[0]) {
+				first_tok = t->spec;
+			} else if (app->draft_extra_triggers) {
+				app->draft_extra_triggers[app->ndraft_extra_triggers++] = *t;
+			}
+		}
+	}
+
+	atom_disabled_set(app->macros.search, true);
+	atom_disabled_set(app->macros.list, true);
+	app->preview = NULL;
+	atom_widget *detail = new_detail(&app->macros);
+	label(detail, action ? "Edit action" : "New text action", "heading", false);
+	label(detail, "Action ID", NULL, false);
+	app->draft_id = atom_entry_add(detail);
+	if (action)
+		atom_entry_editable_set(app->draft_id, false);
+	label(detail, "Title", NULL, false);
+	app->draft_description = atom_entry_add(detail);
+	label(detail, "Chord (e.g. Meta+Alt+m)", NULL, false);
+	app->draft_key = atom_entry_add(detail);
+	button(detail, "Record key", start_recording, app);
+	app->key_status = label(detail, "", "muted", true);
+	label(detail, "Sequence (optional, e.g. m s)", NULL, false);
+	app->draft_sequence = atom_entry_add(detail);
+	label(detail, "Token (optional, e.g. :sig)", NULL, false);
+	app->draft_token = atom_entry_add(detail);
+	label(detail, app->draft_kind == TAM_ACTION_TEMPLATE ? "Template text" : "Literal text",
+	      NULL, false);
+	app->draft_text = atom_text_view_add(detail);
+	atom_min_size(app->draft_text, 0, 160);
+	app->draft_error = label(detail, "", "danger", true);
+	atom_widget *actions = atom_box_add(detail, ATOM_HORIZONTAL);
+	atom_widget *save = button(actions, "Save", save_macro, app);
+	app->replace_btn = button(actions, "Replace existing", replace_action, app);
+	atom_visible_set(app->replace_btn, false);
+	button(actions, "Cancel", cancel_editor, app);
+	atom_on(app->draft_key, ATOM_CHANGED, macro_key_changed, app);
+
+	if (action) {
+		if (atom_entry_text_set(app->draft_id, action->id) != 0 ||
+		    atom_entry_text_set(app->draft_description, action->title) != 0 ||
+		    atom_entry_text_set(app->draft_key, first_chord) != 0 ||
+		    atom_entry_text_set(app->draft_sequence, first_seq) != 0 ||
+		    atom_entry_text_set(app->draft_token, first_tok) != 0 ||
+		    atom_entry_text_set(app->draft_text, action->text ? action->text : "") != 0) {
+			atom_label_text_set(app->draft_error, "Unable to load the complete action.");
+			atom_disabled_set(save, true);
+		}
+	}
+	macro_key_changed(app->draft_key, app);
+	atom_focus(action ? app->draft_description : app->draft_id);
 }
 
 static void open_editor(struct app *app, const tk_macro_t *macro)
@@ -315,13 +558,23 @@ static void open_editor(struct app *app, const tk_macro_t *macro)
 static void new_macro(atom_widget *w, void *data)
 {
 	(void)w;
-	open_editor(data, NULL);
+	struct app *app = data;
+	if (app->actions.active)
+		open_action_editor(app, NULL);
+	else
+		open_editor(app, NULL);
 }
 
 static void edit_macro(atom_widget *w, void *data)
 {
 	(void)w;
 	struct app *app = data;
+	if (app->actions.active) {
+		const tk_action_t *a = selected_action(app);
+		if (a && (a->kind == TAM_ACTION_TEXT || a->kind == TAM_ACTION_TEMPLATE))
+			open_action_editor(app, a);
+		return;
+	}
 	const tk_macro_t *macro = selected_macro(app);
 	if (macro)
 		open_editor(app, macro);
@@ -334,6 +587,13 @@ static void delete_confirmed(atom_widget *owner, bool accepted, void *data)
 	if (!accepted)
 		return;
 	char error[TK_MAX_FIELD];
+	if (app->actions.active) {
+		if (tk_backend_remove_action(&app->actions, app->delete_key, error, sizeof(error)))
+			reload(NULL, app);
+		else
+			atom_label_text_set(app->status, error);
+		return;
+	}
 	if (write_macros(app, app->delete_key, NULL, error, sizeof(error)))
 		reload(NULL, app);
 	else
@@ -343,6 +603,17 @@ static void delete_confirmed(atom_widget *owner, bool accepted, void *data)
 static void delete_macro(atom_widget *w, void *data)
 {
 	struct app *app = data;
+	if (app->actions.active) {
+		const tk_action_t *a = selected_action(app);
+		if (!a || !a->from_user_file)
+			return;
+		snprintf(app->delete_key, sizeof(app->delete_key), "%s", a->id);
+		char prompt[TAM_ACTIONS_MAX_ID + 64];
+		snprintf(prompt, sizeof(prompt), "Delete the action '%s'?", a->id);
+		if (atom_confirm(w, "Delete action", prompt, "Delete", delete_confirmed, app) != 0)
+			atom_label_text_set(app->status, "Unable to open delete confirmation.");
+		return;
+	}
 	const tk_macro_t *macro = selected_macro(app);
 	if (!macro)
 		return;
@@ -353,6 +624,83 @@ static void delete_macro(atom_widget *w, void *data)
 		atom_label_text_set(app->status, "Unable to open delete confirmation.");
 }
 
+static void action_details(struct app *app)
+{
+	atom_widget *detail = new_detail(&app->macros);
+	app->preview = NULL;
+	if (app->actions.load_error[0])
+		label(card(detail, "Actions file notice"), app->actions.load_error, "danger", true);
+	const tk_action_t *a = selected_action(app);
+	if (!a) {
+		label(detail, app->actions.count ? "No matching actions" : "No actions loaded",
+			"muted", true);
+		return;
+	}
+
+	atom_widget *tags = atom_box_add(detail, ATOM_HORIZONTAL);
+	atom_box_padding_set(tags, 0);
+	const char *ktext = a->kind == TAM_ACTION_COMMAND ? "Command (runs program)" :
+		a->kind == TAM_ACTION_TEXT ? "Text (literal)" :
+		a->kind == TAM_ACTION_TEMPLATE ? "Template" : "Forward";
+	label(tags, ktext, a->kind == TAM_ACTION_COMMAND ? "danger" : "pill", false);
+	if (a->context[0])
+		label(tags, a->context, "badge", false);
+	if (a->disabled)
+		label(tags, "Disabled", "danger", false);
+
+	label(detail, a->title[0] ? a->title : a->id, "heading", true);
+	char meta[384];
+	snprintf(meta, sizeof(meta), "ID: %s · %s:%u",
+	         a->id, a->file[0] ? a->file : "(unknown)", a->line);
+	label(detail, meta, "muted", true);
+
+	atom_widget *routes = card(detail, "Ways to reach this action");
+	for (size_t i = 0; i < a->ntriggers; i++)
+		label(routes, a->triggers[i].label, NULL, true);
+	label(routes, "Search by title or ID", "muted", true);
+
+	atom_widget *avail = card(detail, "Availability & Conflicts");
+	if (a->conflict[0])
+		label(avail, a->conflict, "danger", true);
+	if (a->unavailable_reason[0])
+		label(avail, a->unavailable_reason, a->disabled ? "danger" : "muted", true);
+	else if (!a->conflict[0])
+		label(avail, "Available", NULL, true);
+
+	if (a->kind == TAM_ACTION_TEXT || a->kind == TAM_ACTION_TEMPLATE) {
+		const char *text = a->text ? a->text : "";
+		size_t lines = 1;
+		for (const char *p = text; *p; p++)
+			if (*p == '\n')
+				lines++;
+		char summary[80];
+		snprintf(summary, sizeof(summary), "%zu bytes · %zu %s",
+			strlen(text), lines, lines == 1 ? "line" : "lines");
+		label(detail, summary, "badge", false);
+		label(detail, a->kind == TAM_ACTION_TEMPLATE ? "Template preview" : "Literal text preview",
+		      "muted", false);
+		app->preview = atom_text_view_add(detail);
+		atom_min_size(app->preview, 0, 160);
+		atom_entry_editable_set(app->preview, false);
+		if (atom_entry_text_set(app->preview, text) != 0)
+			label(detail, "Unable to display this snippet", "danger", true);
+	} else if (a->kind == TAM_ACTION_COMMAND) {
+		atom_widget *cmd = card(detail, "Command (not literal text)");
+		label(cmd, a->command_display[0] ? a->command_display : "(empty command)", NULL, true);
+		label(cmd, "Commands run a program and are never executed from tam-keys.", "muted", true);
+	} else if (a->kind == TAM_ACTION_FORWARD) {
+		label(card(detail, "Forwarded key"), a->forward_key, NULL, true);
+	}
+
+	atom_widget *actions = atom_box_add(detail, ATOM_HORIZONTAL);
+	if (a->kind == TAM_ACTION_TEXT || a->kind == TAM_ACTION_TEMPLATE) {
+		button(actions, "Copy to Clipboard", copy_selected, app);
+		button(actions, "Edit", edit_macro, app);
+	}
+	if (a->from_user_file)
+		button(actions, "Delete", delete_macro, app);
+}
+
 static void macro_details(atom_widget *w, void *data)
 {
 	(void)w;
@@ -360,6 +708,10 @@ static void macro_details(atom_widget *w, void *data)
 	if (app->updating || app->editing)
 		return;
 	atom_label_text_set(app->status, "");
+	if (app->actions.active) {
+		action_details(app);
+		return;
+	}
 	atom_widget *detail = new_detail(&app->macros);
 	app->preview = NULL;
 	const tk_macro_t *m = selected_macro(app);
@@ -439,6 +791,18 @@ static void fill_macro(atom_widget *row, size_t i, void *data)
 	struct row_widgets *fields = atom_data_get(row);
 	if (!fields)
 		return;
+	if (app->actions.active) {
+		const tk_action_t *a = &app->filtered_actions[i];
+		char label_buf[TK_MAX_FIELD];
+		const char *prefix = a->kind == TAM_ACTION_COMMAND ? "[Cmd] " :
+			a->kind == TAM_ACTION_FORWARD ? "[Key] " : "";
+		snprintf(label_buf, sizeof(label_buf), "%s%s%s",
+		         prefix, a->title[0] ? a->title : a->id,
+		         a->disabled ? " (disabled)" : "");
+		atom_label_text_set(fields->title, label_buf);
+		atom_label_text_set(fields->combo, a->primary_trigger);
+		return;
+	}
 	const tk_macro_t *m = &app->filtered_macros[i];
 	const char *title = m->description[0] ? m->description : m->text;
 	if (!title || !*title)
@@ -503,6 +867,30 @@ static void filter_macros(atom_widget *w, void *data)
 {
 	(void)w;
 	struct app *app = data;
+	if (app->actions.active) {
+		const tk_action_t *old = selected_action(app);
+		char old_id[TAM_ACTIONS_MAX_ID + 1] = "";
+		if (old)
+			snprintf(old_id, sizeof(old_id), "%s", old->id);
+		tk_action_t *results = NULL;
+		size_t n = tk_filter_actions(app->actions.items, app->actions.count,
+			atom_entry_text_get(app->macros.search), &results);
+		size_t selected = 0;
+		for (size_t i = 0; old_id[0] && i < n; i++) {
+			if (strcmp(old_id, results[i].id) == 0) {
+				selected = i;
+				break;
+			}
+		}
+		tk_actions_list_free(app->filtered_actions, app->nfiltered_actions);
+		app->filtered_actions = results;
+		app->nfiltered_actions = n;
+		app->updating = true;
+		set_results(&app->macros, n, selected, "action", "actions");
+		app->updating = false;
+		macro_details(NULL, app);
+		return;
+	}
 	const tk_macro_t *old = selected_macro(app);
 	tk_macro_t *results = NULL;
 	size_t n = tk_filter_macros(app->all_macros, app->nmacros,
@@ -683,7 +1071,12 @@ static bool capture_key(struct app *app, bool active, uint32_t code, unsigned mo
 			app->recorded_code = code;
 			atom_label_text_set(app->capture_message, "Release the recorded key.");
 		} else if (!pressed && app->recorded_code == code && code != 0) {
-			if (atom_entry_text_set(app->draft_key, app->recorded_key) != 0)
+			char recorded[192];
+			if (app->actions.active && strcmp(app->draft_context, "editor") == 0)
+				snprintf(recorded, sizeof(recorded), "Meta+Alt+%s", app->recorded_key);
+			else
+				snprintf(recorded, sizeof(recorded), "%s", app->recorded_key);
+			if (atom_entry_text_set(app->draft_key, recorded) != 0)
 				atom_label_text_set(app->draft_error, "Could not set the recorded key.");
 			stop_capture(app);
 		}
@@ -753,13 +1146,31 @@ static void reload(atom_widget *w, void *data)
 	struct app *app = data;
 	free(app->rows);
 	app->bindings_available = tk_backend_load_rows(false, &app->rows, &app->nrows);
-	filter_shortcuts(w, data);
 	if (!app->editing) {
-		tk_macros_free(app->all_macros, app->nmacros);
-		free(app->expected_macros);
-		app->nmacros = tk_backend_load_macros(&app->all_macros, &app->expected_macros);
+		tk_actions_state_free(&app->actions);
+		if (tk_backend_load_actions(app->rows, app->nrows, &app->actions)) {
+			tk_enrich_rows_with_actions(app->rows, app->nrows, &app->actions);
+			atom_button_text_set(app->tabs[1], "Actions");
+			atom_entry_placeholder_set(app->macros.search,
+				"Search actions by title, ID, or trigger");
+			if (app->new_macro_btn)
+				atom_button_text_set(app->new_macro_btn, "New action");
+		} else {
+			tk_actions_list_free(app->filtered_actions, app->nfiltered_actions);
+			app->filtered_actions = NULL;
+			app->nfiltered_actions = 0;
+			atom_button_text_set(app->tabs[1], "Text Macros");
+			atom_entry_placeholder_set(app->macros.search, "Search text macros");
+			if (app->new_macro_btn)
+				atom_button_text_set(app->new_macro_btn, "New macro");
+			tk_macros_free(app->all_macros, app->nmacros);
+			free(app->expected_macros);
+			app->nmacros = tk_backend_load_macros(&app->all_macros, &app->expected_macros);
+		}
+		filter_shortcuts(w, data);
 		filter_macros(w, data);
 	} else {
+		filter_shortcuts(w, data);
 		macro_key_changed(app->draft_key, app);
 	}
 	if (app->view == AVAILABILITY)
@@ -942,7 +1353,7 @@ static void build_window(struct app *app)
 
 	search = atom_box_add(app->views[MACROS], ATOM_HORIZONTAL);
 	search_add(search, &app->macros, "Search text macros", filter_macros, app);
-	button(search, "New macro", new_macro, app);
+	app->new_macro_btn = button(search, "New macro", new_macro, app);
 	app->macros.count = label(search, "", "muted", false);
 	split_add(app->views[MACROS], &app->macros, fill_macro, macro_details, app);
 
@@ -990,7 +1401,9 @@ int tk_ui_run(int argc, char **argv, const char *initial_section, int auto_close
 	}
 	build_window(&app);
 	reload(app.win, &app);
-	show_view(&app, initial_section && strcmp(initial_section, "macros") == 0 ?
+	show_view(&app, initial_section &&
+		(strcmp(initial_section, "macros") == 0 ||
+		 strcmp(initial_section, "actions") == 0) ?
 		MACROS : SHORTCUTS);
 	if (auto_close_ms > 0 &&
 	    !atom_loop_timer(atom_main_loop(), (uint64_t)auto_close_ms, auto_close, &app)) {
@@ -1004,7 +1417,10 @@ done:
 	free(app.rows);
 	free(app.filtered);
 	free(app.expected_macros);
+	free(app.draft_extra_triggers);
 	tk_macros_free(app.all_macros, app.nmacros);
 	tk_macros_free(app.filtered_macros, app.nfiltered_macros);
+	tk_actions_list_free(app.filtered_actions, app.nfiltered_actions);
+	tk_actions_state_free(&app.actions);
 	return result;
 }

@@ -42,7 +42,7 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c
 CORE_OBJS = $(patsubst src/%.c,$(OUT)/%.o,$(CORE_SRCS))
 
-TAM_MACRO ?= $(or $(abspath $(wildcard ../tamlinux/src/commands/tam-macro/tam-macro)),tam-macro)
+TAM_MACRO ?= $(or $(abspath $(wildcard ../tam-twig/src/commands/tam-macro/build/tam-macro)),tam-macro)
 ATOM_DIR ?= ../tam-atom
 ATOM_BUILD ?= $(ATOM_DIR)/build
 ATOM_PREFIX ?= $(HOME)/.local
@@ -52,10 +52,13 @@ ATOM_INCLUDE ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_DIR)/include,$(ATOM_PREFIX)/inc
 ATOM_VERSION_H ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_BUILD)/include/atom/version.h,$(ATOM_PREFIX)/include/atom/version.h)
 ATOM_INC_FLAGS = -I$(ATOM_INCLUDE) $(if $(ATOM_FROM_SIBLING),-I$(ATOM_BUILD)/include)
 UI_OBJS = $(OUT)/main.o $(OUT)/ui_atom.o
-# Ta matches Compose sequences with libtam-keymap, beside libtam.a.
+# Ta matches Compose sequences with libtam-keymap, and KB11 reads/writes
+# keyboard actions with libtam-actions, both beside libtam.a.
 LIBTAM_KEYMAP ?= $(dir $(LIBTAM))libtam-keymap.a
-UI_LIBS = $(ATOM_LIB) $(LIBTAM_KEYMAP)
-UI_DEPS = $(ATOM_LIB) $(LIBTAM_KEYMAP)
+LIBTAM_ACTIONS ?= $(dir $(LIBTAM))libtam-actions.a
+CORE_LIBS = $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP) $(LIBTAM)
+UI_LIBS = $(ATOM_LIB) $(CORE_LIBS)
+UI_DEPS = $(ATOM_LIB) $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP)
 
 TEST_NAMES = test_json test_model test_catalog test_macros test_backend
 TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))
@@ -91,16 +94,16 @@ $(OUT)/%.o: src/%.c VERSION Makefile
 
 $(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile ensure-atom
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(UI_LIBS) $(LIBTAM) -lm
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(UI_LIBS) -lm
 
-$(OUT)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM)
+$(OUT)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP) $(LIBTAM)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(CORE_LIBS)
 
-$(OUT)/tests/test_atom_workflows: tests/test_atom_workflows.c src/ui_atom.c $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM_KEYMAP) $(ATOM_VERSION_H) $(LIBTAM) Makefile
+$(OUT)/tests/test_atom_workflows: tests/test_atom_workflows.c src/ui_atom.c $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP) $(ATOM_VERSION_H) $(LIBTAM) Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(ATOM_INC_FLAGS) $(LDFLAGS) \
-		-o $@ $< $(CORE_OBJS) $(ATOM_LIB) $(LIBTAM_KEYMAP) $(LIBTAM) -lm
+		-o $@ $< $(CORE_OBJS) $(UI_LIBS) -lm
 
 test:
 	+@$(RUN_SESSION) "tam-keys: test" $(MAKE) --no-print-directory _test

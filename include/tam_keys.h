@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <tam_actions.h>
 
 #ifndef TK_VERSION
 #define TK_VERSION "0.1.0"
@@ -67,6 +68,13 @@ typedef struct {
 	char rationale[TK_MAX_FIELD];
 	char mnemonic[TK_MAX_FIELD];
 	bool unlabeled;
+	bool is_action;
+	bool is_command;
+	char action_id[TAM_ACTIONS_MAX_ID + 1];
+	char context[64];
+	char all_triggers[512];
+	char conflict[TK_MAX_FIELD];
+	char unavailable_reason[TK_MAX_FIELD];
 } tk_row_t;
 
 typedef struct {
@@ -88,6 +96,58 @@ typedef struct {
 	char *text;
 	char combo[TK_MAX_KEY];
 } tk_macro_t;
+
+typedef struct {
+	enum tam_action_trigger_kind kind;
+	char spec[128];
+	char label[160];
+	bool replace;
+} tk_action_trigger_t;
+
+typedef struct {
+	char id[TAM_ACTIONS_MAX_ID + 1];
+	char title[TAM_ACTIONS_MAX_TITLE + 1];
+	char context[64];
+	enum tam_action_kind kind;
+	bool disabled;
+	bool from_user_file;
+	char file[256];
+	uint32_t line;
+	tk_action_trigger_t *triggers;
+	size_t ntriggers;
+	char primary_trigger[160];
+	char all_triggers[512];
+	char *text;
+	char command_display[TK_MAX_FIELD];
+	char forward_key[TK_MAX_KEY];
+	char conflict[TK_MAX_FIELD];
+	char unavailable_reason[TK_MAX_FIELD];
+} tk_action_t;
+
+typedef struct {
+	bool active;
+	char user_path[512];
+	char file_sha256[65];
+	char pane_sha256[65];
+	char *expected_user_raw;
+	size_t expected_user_len;
+	tk_action_t *items;
+	size_t count;
+	char load_error[TK_MAX_FIELD];
+} tk_actions_state_t;
+
+typedef struct {
+	char id[TAM_ACTIONS_MAX_ID + 1];
+	char title[TAM_ACTIONS_MAX_TITLE + 1];
+	char context[64];
+	char chord[128];
+	char sequence[128];
+	char token[TAM_ACTIONS_MAX_TOKEN + 1];
+	enum tam_action_kind kind;
+	const char *text;
+	const tk_action_trigger_t *extra_triggers;
+	size_t nextra_triggers;
+} tk_action_edit_t;
 
 /* ---- Pure model functions (src/model.c) ---- */
 
@@ -177,6 +237,21 @@ char *tk_format_macros_json(const tk_macro_t *macros, size_t nmacros);
 size_t tk_filter_macros(const tk_macro_t *macros, size_t nmacros,
                         const char *query, tk_macro_t **out_filtered);
 
+/* ---- Shared keyboard actions (KB11, src/macros.c & src/model.c) ---- */
+
+const char *tk_action_kind_label(enum tam_action_kind kind);
+void tk_action_format_trigger(const struct tam_action_trigger *trig,
+                              tk_action_trigger_t *out);
+void tk_action_build_unavailable(tk_action_t *action,
+                                 const char *file_sha256,
+                                 const char *pane_sha256);
+void tk_actions_list_free(tk_action_t *actions, size_t count);
+void tk_actions_state_free(tk_actions_state_t *state);
+size_t tk_filter_actions(const tk_action_t *actions, size_t count,
+                         const char *query, tk_action_t **out_filtered);
+void tk_enrich_rows_with_actions(tk_row_t *rows, size_t nrows,
+                                 const tk_actions_state_t *actions);
+
 /* ---- Live compositor & system backend (src/backend.c) ---- */
 
 /* Query live bindings from tam-pane ($TAM_PANE_SOCKET),
@@ -193,6 +268,32 @@ size_t tk_backend_load_macros(tk_macro_t **out_macros, char **out_raw_json);
 bool tk_backend_save_macros(const tk_macro_t *macros, size_t nmacros,
                             const char *expected_json,
                             char *err_buf, size_t err_len);
+
+/* Check whether the user actions file ($TAMLINUX_ACTIONS_FILE or
+ * $XDG_CONFIG_HOME/tamlinux/actions) exists on disk. */
+bool tk_backend_actions_active(char *path_out, size_t path_cap);
+
+/* Load the merged actions set via libtam-actions when the user actions file
+ * exists, enriched with live tam-pane `actions` IPC hash & conflicts.
+ * Returns true if actions mode is active. */
+bool tk_backend_load_actions(const tk_row_t *rows, size_t nrows,
+                             tk_actions_state_t *out);
+
+/* Save one action entry through libtam-actions with stale-file check,
+ * both-owners conflict detection, explicit replacement, and validation before
+ * atomic write. */
+bool tk_backend_save_action(const tk_actions_state_t *state,
+                            const tk_row_t *rows, size_t nrows,
+                            const tk_action_edit_t *edit,
+                            bool allow_replace,
+                            bool *out_needs_replace,
+                            char *err_buf, size_t err_len);
+
+/* Remove one action entry from the user actions file with stale-file check,
+ * validation, and atomic write. */
+bool tk_backend_remove_action(const tk_actions_state_t *state,
+                              const char *id,
+                              char *err_buf, size_t err_len);
 
 /* Copy UTF-8 text to Wayland clipboard via `wl-copy`. */
 bool tk_backend_copy_clipboard(const char *text);

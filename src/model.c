@@ -1201,7 +1201,11 @@ size_t tk_filter_explorer(const tk_row_t *rows, size_t nrows,
 			    !contains_icase(r->group, wd) &&
 			    !contains_icase(r->explanation, wd) &&
 			    !contains_icase(r->rationale, wd) &&
-			    !contains_icase(r->mnemonic, wd)) {
+			    !contains_icase(r->mnemonic, wd) &&
+			    !contains_icase(r->action_id, wd) &&
+			    !contains_icase(r->context, wd) &&
+			    !contains_icase(r->all_triggers, wd) &&
+			    !contains_icase(r->conflict, wd)) {
 				all_match = false;
 				break;
 			}
@@ -1221,6 +1225,31 @@ size_t tk_filter_explorer(const tk_row_t *rows, size_t nrows,
 
 	*out_filtered = out;
 	return count;
+}
+
+void tk_enrich_rows_with_actions(tk_row_t *rows, size_t nrows,
+                                 const tk_actions_state_t *actions) {
+	if (!rows || nrows == 0 || !actions || !actions->active)
+		return;
+	for (size_t i = 0; i < nrows; i++) {
+		tk_row_t *r = &rows[i];
+		if (strcmp(r->dispatcher, "action") != 0 || !r->arg[0])
+			continue;
+		for (size_t a = 0; a < actions->count; a++) {
+			const tk_action_t *act = &actions->items[a];
+			if (strcmp(act->id, r->arg) != 0)
+				continue;
+			r->is_action = true;
+			r->is_command = (act->kind == TAM_ACTION_COMMAND);
+			copy_clip(r->action_id, sizeof(r->action_id), act->id);
+			copy_clip(r->context, sizeof(r->context), act->context);
+			copy_clip(r->all_triggers, sizeof(r->all_triggers), act->all_triggers);
+			copy_clip(r->conflict, sizeof(r->conflict), act->conflict);
+			copy_clip(r->unavailable_reason, sizeof(r->unavailable_reason),
+			          act->unavailable_reason);
+			break;
+		}
+	}
 }
 
 const char *tk_availability_key_label(const char *key) {

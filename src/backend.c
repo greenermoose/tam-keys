@@ -11,10 +11,14 @@
 #include "tam_keys.h"
 #include "json.h"
 #include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <tam.h>
+#include <tam_actions.h>
 #include <unistd.h>
 
 static char *resolve_pane_socket_path(void) {
@@ -34,13 +38,12 @@ static char *resolve_pane_socket_path(void) {
 	return NULL;
 }
 
-static char *query_pane_binds(const char *socket_path) {
+static char *query_pane_cmd(const char *socket_path, const char *cmd_line) {
 	int fd = tam_sock_connect(socket_path, 2000);
 	if (fd < 0)
 		return NULL;
 
-	const char req[] = "binds\n";
-	if (tam_write_all(fd, req, sizeof(req) - 1) < 0) {
+	if (tam_write_all(fd, cmd_line, strlen(cmd_line)) < 0) {
 		close(fd);
 		return NULL;
 	}
@@ -73,6 +76,10 @@ static char *query_pane_binds(const char *socket_path) {
 	char *res = strdup(out);
 	tam_str_free(out);
 	return res;
+}
+
+static char *query_pane_binds(const char *socket_path) {
+	return query_pane_cmd(socket_path, "binds\n");
 }
 
 static char *config_file_path(const char *env_override, const char *leaf) {
@@ -301,4 +308,875 @@ char *tk_backend_resolve_command_path(const char *dispatcher, const char *arg) {
 	if (ti == 0)
 		return NULL;
 	return tam_which(token);
+}
+
+/* ---- Shared keyboard actions backend (KB11) ---- */
+
+static char *resolve_actions_user_path(void) {
+	return config_file_path("TAMLINUX_ACTIONS_FILE", "actions");
+}
+
+static char *resolve_actions_sys_dir(void) {
+	const char *ov = getenv("TAMLINUX_ACTIONS_SYS_DIR");
+	if (ov)
+		return *ov ? strdup(ov) : NULL;
+	return strdup("/usr/lib/tamlinux/current/share/tamlinux/actions.d");
+}
+
+static char *resolve_actions_local_dir(void) {
+	const char *ov = getenv("TAMLINUX_ACTIONS_LOCAL_DIR");
+	if (ov)
+		return *ov ? strdup(ov) : NULL;
+	char *base = tam_xdg_base(TAM_XDG_DATA);
+	if (!base)
+		return NULL;
+	char *dir = tam_path_join(base, "tamlinux/actions.d");
+	free(base);
+	return dir;
+}
+
+bool tk_backend_actions_active(char *path_out, size_t path_cap) {
+	if (path_out && path_cap > 0)
+		path_out[0] = '\0';
+	char *path = resolve_actions_user_path();
+	if (!path)
+		return false;
+	bool exists = (access(path, F_OK) == 0);
+	if (exists && path_out && path_cap > 0)
+		snprintf(path_out, path_cap, "%s", path);
+	free(path);
+	return exists;
+}
+
+struct pane_conflict {
+	char id[TAM_ACTIONS_MAX_ID + 1];
+	char chord[128];
+	char lua_desc[256];
+};
+
+static void unescape_ipc_field(const char *src, char *dst, size_t cap) {
+	if (!dst || cap == 0)
+		return;
+	size_t out = 0;
+	for (const char *p = src; p && *p && out + 1 < cap; p++) {
+		if (*p == '\\' && p[1]) {
+			p++;
+			if (*p == 't') dst[out++] = '\t';
+			else if (*p == 'n') dst[out++] = '\n';
+			else dst[out++] = *p;
+		} else {
+			dst[out++] = *p;
+		}
+	}
+	dst[out] = '\0';
+}
+
+static void parse_pane_actions_ipc(const char *text, char pane_sha256[65],
+                                   struct pane_conflict **out_conflicts,
+                                   size_t *out_nconflicts) {
+	pane_sha256[0] = '\0';
+	*out_conflicts = NULL;
+	*out_nconflicts = 0;
+	if (!text || !*text)
+		return;
+
+	size_t cap = 16;
+	struct pane_conflict *list = calloc(cap, sizeof(*list));
+	size_t count = 0;
+
+	const char *p = text;
+	while (*p) {
+		const char *nl = strchr(p, '\n');
+		size_t len = nl ? (size_t)(nl - p) : strlen(p);
+		if (len > 0 && len < 4096) {
+			char line[4096];
+			memcpy(line, p, len);
+			line[len] = '\0';
+
+			if (strncmp(line, "actions\t", 8) == 0) {
+				char *tok_save = NULL;
+				for (char *tok = strtok_r(line + 8, "\t", &tok_save);
+				     tok;
+				     tok = strtok_r(NULL, "\t", &tok_save)) {
+					if (strncmp(tok, "sha256=", 7) == 0)
+						unescape_ipc_field(tok + 7, pane_sha256, 65);
+				}
+			} else if (strncmp(line, "conflict\t", 9) == 0 && list) {
+				struct pane_conflict cf;
+				memset(&cf, 0, sizeof(cf));
+				char *tok_save = NULL;
+				for (char *tok = strtok_r(line + 9, "\t", &tok_save);
+				     tok;
+				     tok = strtok_r(NULL, "\t", &tok_save)) {
+					if (strncmp(tok, "id=", 3) == 0)
+						unescape_ipc_field(tok + 3, cf.id, sizeof(cf.id));
+					else if (strncmp(tok, "chord=", 6) == 0)
+						unescape_ipc_field(tok + 6, cf.chord, sizeof(cf.chord));
+					else if (strncmp(tok, "lua_desc=", 9) == 0)
+						unescape_ipc_field(tok + 9, cf.lua_desc, sizeof(cf.lua_desc));
+				}
+				if (cf.id[0]) {
+					if (count == cap) {
+						cap *= 2;
+						struct pane_conflict *grown =
+							realloc(list, cap * sizeof(*list));
+						if (!grown)
+							break;
+						list = grown;
+					}
+					list[count++] = cf;
+				}
+			}
+		}
+		if (!nl)
+			break;
+		p = nl + 1;
+	}
+	if (count == 0) {
+		free(list);
+		list = NULL;
+	}
+	*out_conflicts = list;
+	*out_nconflicts = count;
+}
+
+static void format_command_display(const char *const *argv, size_t argc,
+                                   char *buf, size_t cap) {
+	if (!buf || cap == 0)
+		return;
+	buf[0] = '\0';
+	size_t pos = 0;
+	for (size_t i = 0; i < argc && pos + 1 < cap; i++) {
+		const char *a = argv[i] ? argv[i] : "";
+		bool quote = (*a == '\0');
+		for (const char *p = a; *p; p++) {
+			if (*p == ' ' || *p == '\t' || *p == '"') {
+				quote = true;
+				break;
+			}
+		}
+		if (i > 0 && pos + 1 < cap)
+			buf[pos++] = ' ';
+		if (quote && pos + 1 < cap)
+			buf[pos++] = '"';
+		for (const char *p = a; *p && pos + 2 < cap; p++) {
+			if (quote && (*p == '"' || *p == '\\'))
+				buf[pos++] = '\\';
+			buf[pos++] = *p;
+		}
+		if (quote && pos + 1 < cap)
+			buf[pos++] = '"';
+	}
+	buf[pos] = '\0';
+}
+
+static void format_diag_message(const struct tam_action_diag_list *diags,
+                                char *err_buf, size_t err_len) {
+	if (!err_buf || err_len == 0)
+		return;
+	err_buf[0] = '\0';
+	if (!diags || diags->count == 0)
+		return;
+	const struct tam_action_diag *chosen = &diags->items[0];
+	for (size_t i = 0; i < diags->count; i++) {
+		if (diags->items[i].level == TAM_ACTION_DIAG_ERROR) {
+			chosen = &diags->items[i];
+			break;
+		}
+	}
+	if (chosen->other_file[0]) {
+		snprintf(err_buf, err_len, "%s:%u: %s (conflicts with %s:%u) [%s]",
+		         chosen->file[0] ? chosen->file : "actions", chosen->line,
+		         chosen->message, chosen->other_file, chosen->other_line,
+		         tam_actions_diag_code_name(chosen->code));
+	} else if (chosen->file[0]) {
+		snprintf(err_buf, err_len, "%s:%u: %s [%s]",
+		         chosen->file, chosen->line, chosen->message,
+		         tam_actions_diag_code_name(chosen->code));
+	} else {
+		snprintf(err_buf, err_len, "%s [%s]",
+		         chosen->message, tam_actions_diag_code_name(chosen->code));
+	}
+}
+
+static bool contexts_overlap(const char *a, const char *b) {
+	if (!a || !b || !*a || !*b)
+		return false;
+	if (strcmp(a, b) == 0)
+		return true;
+	if (strcmp(a, "desktop") == 0 || strcmp(b, "desktop") == 0)
+		return true;
+	const char *da = strchr(a, '.');
+	const char *db = strchr(b, '.');
+	if (da && db) {
+		size_t la = (size_t)(da - a);
+		size_t lb = (size_t)(db - b);
+		if (la == lb && strncmp(a, b, la) == 0 &&
+		    (strcmp(da + 1, "default") == 0 || strcmp(db + 1, "default") == 0))
+			return true;
+	}
+	return false;
+}
+
+static uint32_t action_mods_to_tk(uint32_t mods) {
+	uint32_t m = 0;
+	if (mods & TAM_ACTION_MOD_META)  m |= TK_MOD_META;
+	if (mods & TAM_ACTION_MOD_ALT)   m |= TK_MOD_ALT;
+	if (mods & TAM_ACTION_MOD_CTRL)  m |= TK_MOD_CTRL;
+	if (mods & TAM_ACTION_MOD_SHIFT) m |= TK_MOD_SHIFT;
+	return m;
+}
+
+static bool chord_matches_row(const struct tam_action_key *chord,
+                              const tk_row_t *row) {
+	if (!chord || !row)
+		return false;
+	if (action_mods_to_tk(chord->mods) != row->modmask)
+		return false;
+	char ck[TK_MAX_KEY] = "";
+	if (chord->keycode > 0) {
+		snprintf(ck, sizeof(ck), "code:%u", chord->keycode);
+	} else if (tam_keysym_to_name(chord->keysym, ck, sizeof(ck)) < 0) {
+		return false;
+	}
+	char cid[TK_MAX_KEY] = "", rid[TK_MAX_KEY] = "";
+	if (tam_actions_key_identity(ck, cid, sizeof(cid)) < 0)
+		tk_macro_key_identity(ck, cid, sizeof(cid));
+	if (tam_actions_key_identity(row->key, rid, sizeof(rid)) < 0)
+		tk_macro_key_identity(row->key, rid, sizeof(rid));
+	return cid[0] != '\0' && strcasecmp(cid, rid) == 0;
+}
+
+bool tk_backend_load_actions(const tk_row_t *rows, size_t nrows,
+                             tk_actions_state_t *out) {
+	if (!out)
+		return false;
+	tk_actions_state_free(out);
+
+	if (!tk_backend_actions_active(out->user_path, sizeof(out->user_path)))
+		return false;
+	out->active = true;
+
+	out->expected_user_raw = tam_fs_read(out->user_path,
+	                                     TAM_ACTIONS_MAX_FILE_SIZE + 1,
+	                                     &out->expected_user_len);
+
+	char *sys_dir = resolve_actions_sys_dir();
+	char *local_dir = resolve_actions_local_dir();
+	tam_actions_t *set = NULL;
+	struct tam_action_diag_list diags = {0};
+
+	int rc = tam_actions_load_dirs(sys_dir, local_dir, out->user_path, &set, &diags);
+	free(sys_dir);
+	free(local_dir);
+
+	if (rc != 0 || !set) {
+		format_diag_message(&diags, out->load_error, sizeof(out->load_error));
+		tam_action_diag_list_free(&diags);
+		return true;
+	}
+	if (diags.warn_count > 0)
+		format_diag_message(&diags, out->load_error, sizeof(out->load_error));
+	tam_action_diag_list_free(&diags);
+
+	tam_actions_sha256_hex(set, out->file_sha256);
+
+	/* Query tam-pane `actions` IPC (or test fixture) for hash & Lua conflicts */
+	char *ipc_text = NULL;
+	const char *ipc_file = getenv("TAM_KEYS_ACTIONS_IPC_FILE");
+	if (ipc_file && *ipc_file) {
+		ipc_text = tam_fs_read(ipc_file, TK_MAX_TEXT, NULL);
+	} else {
+		char *sock = resolve_pane_socket_path();
+		if (sock) {
+			ipc_text = query_pane_cmd(sock, "actions\n");
+			free(sock);
+		}
+	}
+	struct pane_conflict *pconflicts = NULL;
+	size_t npconflicts = 0;
+	if (ipc_text) {
+		parse_pane_actions_ipc(ipc_text, out->pane_sha256, &pconflicts, &npconflicts);
+		free(ipc_text);
+	}
+
+	size_t n = tam_actions_count(set);
+	if (n > 0) {
+		out->items = calloc(n, sizeof(*out->items));
+		if (!out->items) {
+			free(pconflicts);
+			tam_actions_free(set);
+			return true;
+		}
+		out->count = n;
+	}
+
+	for (size_t i = 0; i < n; i++) {
+		const struct tam_action_entry *e = tam_actions_get(set, i);
+		tk_action_t *dst = &out->items[i];
+		snprintf(dst->id, sizeof(dst->id), "%s", e->id ? e->id : "");
+		snprintf(dst->title, sizeof(dst->title), "%s",
+		         (e->title && e->title[0]) ? e->title : dst->id);
+		snprintf(dst->context, sizeof(dst->context), "%s",
+		         e->context ? e->context : "");
+		dst->kind = e->kind;
+		dst->disabled = e->disabled;
+		snprintf(dst->file, sizeof(dst->file), "%s", e->file ? e->file : "");
+		dst->line = e->line;
+		dst->from_user_file = (e->file && strcmp(e->file, out->user_path) == 0);
+
+		if (e->trigger_count > 0) {
+			dst->triggers = calloc(e->trigger_count, sizeof(*dst->triggers));
+			if (dst->triggers) {
+				dst->ntriggers = e->trigger_count;
+				size_t all_pos = 0;
+				for (size_t t = 0; t < e->trigger_count; t++) {
+					tk_action_format_trigger(&e->triggers[t], &dst->triggers[t]);
+					if (t == 0)
+						snprintf(dst->primary_trigger, sizeof(dst->primary_trigger),
+						         "%s", dst->triggers[t].spec);
+					if (all_pos < sizeof(dst->all_triggers)) {
+						int wn = snprintf(dst->all_triggers + all_pos,
+						                  sizeof(dst->all_triggers) - all_pos,
+						                  "%s%s", t > 0 ? ", " : "",
+						                  dst->triggers[t].spec);
+						if (wn > 0)
+							all_pos += (size_t)wn < sizeof(dst->all_triggers) - all_pos
+							           ? (size_t)wn
+							           : sizeof(dst->all_triggers) - all_pos - 1;
+					}
+				}
+			}
+		}
+		if (!dst->primary_trigger[0])
+			snprintf(dst->primary_trigger, sizeof(dst->primary_trigger), "Search only");
+
+		switch (e->kind) {
+		case TAM_ACTION_TEXT:
+		case TAM_ACTION_TEMPLATE:
+			dst->text = strdup(e->text ? e->text : "");
+			break;
+		case TAM_ACTION_COMMAND:
+			format_command_display(e->argv, e->argc,
+			                       dst->command_display,
+			                       sizeof(dst->command_display));
+			break;
+		case TAM_ACTION_FORWARD:
+			if (tam_actions_format_key(&e->forward, dst->forward_key,
+			                           sizeof(dst->forward_key)) < 0)
+				snprintf(dst->forward_key, sizeof(dst->forward_key), "(invalid)");
+			break;
+		}
+
+		/* Attach live tam-pane Lua conflicts */
+		for (size_t c = 0; c < npconflicts; c++) {
+			if (strcmp(pconflicts[c].id, dst->id) == 0) {
+				snprintf(dst->conflict, sizeof(dst->conflict),
+				         "Conflict on %s with Lua binding: %s",
+				         pconflicts[c].chord,
+				         pconflicts[c].lua_desc[0] ? pconflicts[c].lua_desc
+				                                   : "(unnamed)");
+				break;
+			}
+		}
+
+		/* Also check against live rows if tam-pane didn't report IPC conflicts */
+		if (!dst->conflict[0] && rows && nrows > 0) {
+			for (size_t t = 0; t < e->trigger_count && !dst->conflict[0]; t++) {
+				if (e->triggers[t].kind != TAM_ACTION_TRIGGER_CHORD)
+					continue;
+				for (size_t r = 0; r < nrows; r++) {
+					if (strcmp(rows[r].dispatcher, "action") == 0 ||
+					    strncmp(rows[r].does, "Macro:", 6) == 0)
+						continue;
+					if (chord_matches_row(&e->triggers[t].chord, &rows[r])) {
+						char kbuf[128] = "";
+						tam_actions_format_key(&e->triggers[t].chord,
+						                       kbuf, sizeof(kbuf));
+						snprintf(dst->conflict, sizeof(dst->conflict),
+						         "Conflict on %s with compositor binding: %s",
+						         kbuf, rows[r].does);
+						break;
+					}
+				}
+			}
+		}
+
+		tk_action_build_unavailable(dst, out->file_sha256, out->pane_sha256);
+	}
+
+	free(pconflicts);
+	tam_actions_free(set);
+	return true;
+}
+
+static bool normalize_chord_input(const char *raw, const char *context,
+                                  char *spec_out, size_t spec_cap,
+                                  struct tam_action_key *key_out,
+                                  char *err_buf, size_t err_len) {
+	if (!raw)
+		return false;
+	while (*raw && isspace((unsigned char)*raw))
+		raw++;
+	size_t len = strlen(raw);
+	while (len > 0 && isspace((unsigned char)raw[len - 1]))
+		len--;
+	if (len == 0) {
+		spec_out[0] = '\0';
+		return true;
+	}
+
+	char candidate[192];
+	if (!strchr(raw, '+') && context && strcmp(context, "editor") == 0) {
+		char id_key[TK_MAX_KEY];
+		char trimmed[TK_MAX_KEY];
+		if (len >= sizeof(trimmed))
+			len = sizeof(trimmed) - 1;
+		memcpy(trimmed, raw, len);
+		trimmed[len] = '\0';
+		if (tam_actions_key_identity(trimmed, id_key, sizeof(id_key)) < 0) {
+			snprintf(err_buf, err_len, "Invalid key name: %s", trimmed);
+			return false;
+		}
+		snprintf(candidate, sizeof(candidate), "Meta+Alt+%s", id_key);
+	} else {
+		if (len >= sizeof(candidate))
+			len = sizeof(candidate) - 1;
+		memcpy(candidate, raw, len);
+		candidate[len] = '\0';
+	}
+
+	if (tam_actions_parse_key(candidate, key_out) != 0) {
+		snprintf(err_buf, err_len, "Invalid chord: %s", candidate);
+		return false;
+	}
+	if (tam_actions_format_key(key_out, spec_out, spec_cap) < 0) {
+		snprintf(err_buf, err_len, "Could not format chord: %s", candidate);
+		return false;
+	}
+	return true;
+}
+
+static bool reload_tam_pane_if_needed(void) {
+	const char *skip = getenv("TAMLINUX_MACRO_SKIP_RELOAD");
+	if (skip && strcmp(skip, "1") == 0)
+		return true;
+	char *sock = resolve_pane_socket_path();
+	if (!sock)
+		return true;
+	char *reply = query_pane_cmd(sock, "reload\n");
+	free(sock);
+	if (!reply)
+		return false;
+	free(reply);
+	return true;
+}
+
+/* Collect drop-in .actions files from sys_dir and local_dir, plus candidate
+ * user buffer, and validate via tam_actions_load_sources(). */
+static int validate_candidate_user_buf(const char *user_path,
+                                       const char *cand_buf, size_t cand_len,
+                                       struct tam_action_diag_list *diags) {
+	char *sys_dir = resolve_actions_sys_dir();
+	char *local_dir = resolve_actions_local_dir();
+
+	struct tam_action_source *sources = NULL;
+	char **owned_paths = NULL;
+	size_t nsources = 0, cap = 16;
+	sources = calloc(cap, sizeof(*sources));
+	owned_paths = calloc(cap, sizeof(*owned_paths));
+	if (!sources || !owned_paths) {
+		free(sys_dir);
+		free(local_dir);
+		free(sources);
+		free(owned_paths);
+		return -1;
+	}
+
+	const char *dirs[2] = { sys_dir, local_dir };
+	enum tam_action_layer_kind layers[2] = {
+		TAM_ACTION_LAYER_SYSTEM, TAM_ACTION_LAYER_LOCAL
+	};
+	for (int d = 0; d < 2; d++) {
+		if (!dirs[d] || !dirs[d][0])
+			continue;
+		DIR *dp = opendir(dirs[d]);
+		if (!dp)
+			continue;
+		struct dirent *de;
+		while ((de = readdir(dp)) != NULL) {
+			size_t nlen = strlen(de->d_name);
+			if (nlen <= 8 || strcmp(de->d_name + nlen - 8, ".actions") != 0)
+				continue;
+			char *full = tam_path_join(dirs[d], de->d_name);
+			if (!full)
+				continue;
+			if (nsources + 2 >= cap) {
+				cap *= 2;
+				struct tam_action_source *ns = realloc(sources, cap * sizeof(*ns));
+				char **np = realloc(owned_paths, cap * sizeof(*np));
+				if (!ns || !np) {
+					free(full);
+					break;
+				}
+				sources = ns;
+				owned_paths = np;
+			}
+			owned_paths[nsources] = full;
+			sources[nsources].layer = layers[d];
+			sources[nsources].path = full;
+			sources[nsources].data = NULL;
+			sources[nsources].len = 0;
+			nsources++;
+		}
+		closedir(dp);
+	}
+
+	sources[nsources].layer = TAM_ACTION_LAYER_USER;
+	sources[nsources].path = user_path;
+	sources[nsources].data = cand_buf;
+	sources[nsources].len = cand_len;
+	nsources++;
+
+	tam_actions_t *validated = NULL;
+	int rc = tam_actions_load_sources(sources, nsources, &validated, diags);
+	tam_actions_free(validated);
+
+	for (size_t i = 0; i + 1 < nsources; i++)
+		free(owned_paths[i]);
+	free(owned_paths);
+	free(sources);
+	free(sys_dir);
+	free(local_dir);
+	return rc;
+}
+
+static bool rewrite_user_action_without_chord(const char *src, size_t src_len,
+                                              const tk_action_t *other,
+                                              const struct tam_action_key *drop_chord,
+                                              char **out_buf, size_t *out_len) {
+	struct tam_action_write_trigger *kept = NULL;
+	size_t nkept = 0;
+	if (other->ntriggers > 0) {
+		kept = calloc(other->ntriggers, sizeof(*kept));
+		if (!kept)
+			return false;
+		for (size_t i = 0; i < other->ntriggers; i++) {
+			if (other->triggers[i].kind == TAM_ACTION_TRIGGER_CHORD) {
+				struct tam_action_key k;
+				if (tam_actions_parse_key(other->triggers[i].spec, &k) == 0 &&
+				    k.mods == drop_chord->mods &&
+				    k.keysym == drop_chord->keysym &&
+				    k.keycode == drop_chord->keycode)
+					continue;
+			}
+			kept[nkept].kind = other->triggers[i].kind;
+			kept[nkept].spec = other->triggers[i].spec;
+			kept[nkept].replace = other->triggers[i].replace;
+			nkept++;
+		}
+	}
+
+	struct tam_action_write_spec spec = {
+		.id = other->id,
+		.replace = false,
+		.title = other->title[0] ? other->title : NULL,
+		.context = other->context,
+		.triggers = kept,
+		.trigger_count = nkept,
+		.kind = other->kind,
+		.text = other->text,
+		.text_len = other->text ? strlen(other->text) : 0,
+		.forward = other->forward_key[0] ? other->forward_key : NULL,
+		.disabled = other->disabled,
+	};
+	int rc = tam_actions_write_entry_buf(src, src_len, &spec, out_buf, out_len);
+	free(kept);
+	return rc == 0;
+}
+
+bool tk_backend_save_action(const tk_actions_state_t *state,
+                            const tk_row_t *rows, size_t nrows,
+                            const tk_action_edit_t *edit,
+                            bool allow_replace,
+                            bool *out_needs_replace,
+                            char *err_buf, size_t err_len) {
+	if (out_needs_replace)
+		*out_needs_replace = false;
+	if (err_buf && err_len > 0)
+		err_buf[0] = '\0';
+
+	if (!state || !state->active || !state->user_path[0] || !edit) {
+		snprintf(err_buf, err_len, "Actions file is not active.");
+		return false;
+	}
+	if (!edit->id[0]) {
+		snprintf(err_buf, err_len, "Action ID is required.");
+		return false;
+	}
+	const char *context = edit->context[0] ? edit->context : "editor";
+	if ((edit->kind == TAM_ACTION_TEXT || edit->kind == TAM_ACTION_TEMPLATE)) {
+		if (!edit->text) {
+			snprintf(err_buf, err_len, "Text expansion cannot be empty.");
+			return false;
+		}
+		bool has_non_ws = false;
+		for (const char *p = edit->text; *p; p++) {
+			if (!isspace((unsigned char)*p)) {
+				has_non_ws = true;
+				break;
+			}
+		}
+		if (!has_non_ws) {
+			snprintf(err_buf, err_len, "Text expansion cannot be empty.");
+			return false;
+		}
+	}
+
+	/* 1. Stale-edit check: compare current disk bytes with loaded snapshot */
+	size_t cur_len = 0;
+	char *cur_raw = tam_fs_read(state->user_path, TAM_ACTIONS_MAX_FILE_SIZE + 1, &cur_len);
+	if (!cur_raw || !state->expected_user_raw ||
+	    cur_len != state->expected_user_len ||
+	    memcmp(cur_raw, state->expected_user_raw, cur_len) != 0) {
+		free(cur_raw);
+		snprintf(err_buf, err_len,
+		         "The actions file changed in another window. Reload before saving so nothing is lost.");
+		return false;
+	}
+
+	/* 2. Parse & normalize chord trigger if provided */
+	char chord_spec[160] = "";
+	struct tam_action_key edit_chord = {0};
+	bool has_chord = false;
+	if (edit->chord[0]) {
+		if (!normalize_chord_input(edit->chord, context, chord_spec,
+		                           sizeof(chord_spec), &edit_chord,
+		                           err_buf, err_len)) {
+			free(cur_raw);
+			return false;
+		}
+		has_chord = (chord_spec[0] != '\0');
+	}
+
+	/* 3. Conflict check against other actions & live compositor bindings */
+	bool chord_needs_layer_replace = false;
+	const tk_action_t *user_conflict_owner = NULL;
+	if (has_chord) {
+		for (size_t i = 0; i < state->count; i++) {
+			const tk_action_t *other = &state->items[i];
+			if (strcmp(other->id, edit->id) == 0)
+				continue;
+			if (!contexts_overlap(context, other->context))
+				continue;
+			for (size_t t = 0; t < other->ntriggers; t++) {
+				if (other->triggers[t].kind != TAM_ACTION_TRIGGER_CHORD)
+					continue;
+				struct tam_action_key ok = {0};
+				if (tam_actions_parse_key(other->triggers[t].spec, &ok) != 0)
+					continue;
+				if (ok.mods == edit_chord.mods &&
+				    ok.keysym == edit_chord.keysym &&
+				    ok.keycode == edit_chord.keycode) {
+					if (!allow_replace) {
+						if (out_needs_replace)
+							*out_needs_replace = true;
+						snprintf(err_buf, err_len,
+						         "Conflict on %s: '%s' (%s) conflicts with '%s' (\"%s\", %s:%u). Confirm Replace existing to take over this chord.",
+						         chord_spec, edit->id, context,
+						         other->id, other->title,
+						         other->file[0] ? other->file : "actions",
+						         other->line);
+						free(cur_raw);
+						return false;
+					}
+					if (other->from_user_file)
+						user_conflict_owner = other;
+					else
+						chord_needs_layer_replace = true;
+				}
+			}
+		}
+
+		for (size_t r = 0; r < nrows; r++) {
+			if (rows[r].is_action ||
+			    strcmp(rows[r].dispatcher, "action") == 0 ||
+			    strncmp(rows[r].does, "Macro:", 6) == 0)
+				continue;
+			if (chord_matches_row(&edit_chord, &rows[r])) {
+				if (!allow_replace) {
+					if (out_needs_replace)
+						*out_needs_replace = true;
+					snprintf(err_buf, err_len,
+					         "Conflict on %s: '%s' (%s) conflicts with compositor binding \"%s\". Confirm Replace existing to save anyway.",
+					         chord_spec, edit->id, context, rows[r].does);
+					free(cur_raw);
+					return false;
+				}
+				break;
+			}
+		}
+	}
+
+	/* 4. Build candidate user buffer via libtam-actions preservation writer */
+	char *work_buf = cur_raw;
+	size_t work_len = cur_len;
+	if (user_conflict_owner) {
+		char *next_buf = NULL;
+		size_t next_len = 0;
+		if (!rewrite_user_action_without_chord(work_buf, work_len,
+		                                       user_conflict_owner,
+		                                       &edit_chord,
+		                                       &next_buf, &next_len)) {
+			free(work_buf);
+			snprintf(err_buf, err_len,
+			         "Could not remove taken chord from '%s'.",
+			         user_conflict_owner->id);
+			return false;
+		}
+		free(work_buf);
+		work_buf = next_buf;
+		work_len = next_len;
+	}
+
+	size_t max_trigs = 3 + edit->nextra_triggers;
+	struct tam_action_write_trigger *wtrigs = calloc(max_trigs, sizeof(*wtrigs));
+	if (!wtrigs) {
+		free(work_buf);
+		snprintf(err_buf, err_len, "Out of memory preparing action triggers.");
+		return false;
+	}
+	size_t ntrigs = 0;
+	if (has_chord) {
+		wtrigs[ntrigs].kind = TAM_ACTION_TRIGGER_CHORD;
+		wtrigs[ntrigs].spec = chord_spec;
+		wtrigs[ntrigs].replace = chord_needs_layer_replace;
+		ntrigs++;
+	}
+	if (edit->sequence[0]) {
+		wtrigs[ntrigs].kind = TAM_ACTION_TRIGGER_SEQUENCE;
+		wtrigs[ntrigs].spec = edit->sequence;
+		wtrigs[ntrigs].replace = false;
+		ntrigs++;
+	}
+	if (edit->token[0]) {
+		wtrigs[ntrigs].kind = TAM_ACTION_TRIGGER_TOKEN;
+		wtrigs[ntrigs].spec = edit->token;
+		wtrigs[ntrigs].replace = false;
+		ntrigs++;
+	}
+	for (size_t i = 0; i < edit->nextra_triggers; i++) {
+		wtrigs[ntrigs].kind = edit->extra_triggers[i].kind;
+		wtrigs[ntrigs].spec = edit->extra_triggers[i].spec;
+		wtrigs[ntrigs].replace = edit->extra_triggers[i].replace;
+		ntrigs++;
+	}
+
+	/* Check whether editing an entry from a lower layer requires `action <id> replace` */
+	bool entry_replace = false;
+	for (size_t i = 0; i < state->count; i++) {
+		if (strcmp(state->items[i].id, edit->id) == 0 && !state->items[i].from_user_file) {
+			entry_replace = true;
+			break;
+		}
+	}
+
+	struct tam_action_write_spec spec = {
+		.id = edit->id,
+		.replace = entry_replace,
+		.title = edit->title[0] ? edit->title : NULL,
+		.context = context,
+		.triggers = wtrigs,
+		.trigger_count = ntrigs,
+		.kind = edit->kind,
+		.text = edit->text,
+		.text_len = edit->text ? strlen(edit->text) : 0,
+		.disabled = false,
+	};
+
+	char *cand_buf = NULL;
+	size_t cand_len = 0;
+	int wrc = tam_actions_write_entry_buf(work_buf, work_len, &spec,
+	                                      &cand_buf, &cand_len);
+	free(wtrigs);
+	free(work_buf);
+	if (wrc != 0 || !cand_buf) {
+		snprintf(err_buf, err_len, "Could not format action '%s': %s",
+		         edit->id, strerror(errno));
+		return false;
+	}
+
+	/* 5. Validate merged set before writing to disk */
+	struct tam_action_diag_list diags = {0};
+	if (validate_candidate_user_buf(state->user_path, cand_buf, cand_len, &diags) != 0) {
+		format_diag_message(&diags, err_buf, err_len);
+		tam_action_diag_list_free(&diags);
+		free(cand_buf);
+		return false;
+	}
+	tam_action_diag_list_free(&diags);
+
+	/* 6. Atomic write + reload tam-pane */
+	if (tam_fs_write_atomic(state->user_path, cand_buf, cand_len,
+	                        TAM_FS_KEEP_MODE, 0644) < 0) {
+		snprintf(err_buf, err_len, "Could not write %s: %s",
+		         state->user_path, strerror(errno));
+		free(cand_buf);
+		return false;
+	}
+	free(cand_buf);
+	reload_tam_pane_if_needed();
+	return true;
+}
+
+bool tk_backend_remove_action(const tk_actions_state_t *state,
+                              const char *id,
+                              char *err_buf, size_t err_len) {
+	if (err_buf && err_len > 0)
+		err_buf[0] = '\0';
+	if (!state || !state->active || !state->user_path[0] || !id || !*id) {
+		snprintf(err_buf, err_len, "Actions file is not active.");
+		return false;
+	}
+
+	size_t cur_len = 0;
+	char *cur_raw = tam_fs_read(state->user_path, TAM_ACTIONS_MAX_FILE_SIZE + 1, &cur_len);
+	if (!cur_raw || !state->expected_user_raw ||
+	    cur_len != state->expected_user_len ||
+	    memcmp(cur_raw, state->expected_user_raw, cur_len) != 0) {
+		free(cur_raw);
+		snprintf(err_buf, err_len,
+		         "The actions file changed in another window. Reload before deleting so nothing is lost.");
+		return false;
+	}
+
+	char *cand_buf = NULL;
+	size_t cand_len = 0;
+	int rc = tam_actions_remove_entry_buf(cur_raw, cur_len, id, &cand_buf, &cand_len);
+	free(cur_raw);
+	if (rc != 0 || !cand_buf) {
+		snprintf(err_buf, err_len, "Could not remove action '%s': %s",
+		         id, strerror(errno));
+		return false;
+	}
+
+	struct tam_action_diag_list diags = {0};
+	if (validate_candidate_user_buf(state->user_path, cand_buf, cand_len, &diags) != 0) {
+		format_diag_message(&diags, err_buf, err_len);
+		tam_action_diag_list_free(&diags);
+		free(cand_buf);
+		return false;
+	}
+	tam_action_diag_list_free(&diags);
+
+	if (tam_fs_write_atomic(state->user_path, cand_buf, cand_len,
+	                        TAM_FS_KEEP_MODE, 0644) < 0) {
+		snprintf(err_buf, err_len, "Could not write %s: %s",
+		         state->user_path, strerror(errno));
+		free(cand_buf);
+		return false;
+	}
+	free(cand_buf);
+	reload_tam_pane_if_needed();
+	return true;
 }

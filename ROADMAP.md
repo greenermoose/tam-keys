@@ -4,8 +4,8 @@
 Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
 and an opt-in EFL (Elementary) interface.
 
-- **Current version:** `0.2.9` (branch `dev`)
-- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03–PH04 planned).
+- **Current version:** `0.3.0` (branch `dev`)
+- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03 in progress with KB11 / `0.3.0`; PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -15,7 +15,7 @@ and an opt-in EFL (Elementary) interface.
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.1.x | Replicate the Quickshell Keybinding Explorer in C17 + EFL with `tam-pane` IPC, shortcut capture, and text macro management | [P01-parity-foundation.md](plans/P01-parity-foundation.md) | Done (2026-11-27) |
 | **PH02** | 0.2.x | Add physical keyboard layout visualizer (`fred.keyboard` board view) and `tam-pane` one-handed chord composer preview | [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md) | In progress |
-| **PH03** | 0.3.x | Browse per-application Tamlinux keymaps (`keys/keybindings.md`) and edit user bindings in the shared `libtam` format | [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md) | Planned |
+| **PH03** | 0.3.x | Browse per-application Tamlinux keymaps (`keys/keybindings.md`) and edit user bindings in the shared `libtam` format | [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md) | In progress |
 | **PH04** | 1.0.0 | Retire the Quickshell Keybinding Explorer service and make `tam-keys` Tamlinux's sole shortcut explorer (only on Fred's word) | [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md) | Quickshell is retired; 1.0.0 waits for PH02, PH03 and Fred |
 
 ## Decided
@@ -69,7 +69,7 @@ Fred decided these on 2026-11-27:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.0** | Search and edit actions in one place (KB11) | Planned |
+| **0.3.0** | Search and edit actions in one place (KB11) | Done (2026-12-24) |
 | **0.3.1** | Preview the composer live (KB14) | Planned |
 | **0.3.2** | Browse application keys (KB24) | Planned |
 | **0.3.3** | Change key bindings (KB25) | Planned |
