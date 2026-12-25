@@ -11,6 +11,10 @@ STATE
   conflict, and the shortcut list shows an action's ID, context and
   routes. Installed in ~/.local/bin on bosgame with tam-atom 0.6.16. Fred
   has not said whether the false conflicts are gone for him.
+  Rebuilt and installed again on 2026-12-25 with tam-atom 0.6.18 and
+  libtam 0.42.0, which have new font and keyboard code. Waiting for Fred:
+  does text look right, and does typing in the search box work? The build
+  before it is ~/.local/bin/tam-keys-0.3.4-atom-0.6.16.
 
   0.3.3 on dev (W21, KB25): "Change keys" on an action's details, with
   named refusals and Undo (Ctrl+Z). Build with libtam 0.39.1 or comments
