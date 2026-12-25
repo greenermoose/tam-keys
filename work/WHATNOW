@@ -14,8 +14,8 @@ STATE
   Fred tried it on 2026-12-25 rebuilt with tam-atom 0.6.18 and libtam
   0.42.0. Text looks right, and typing in the search box works.
   Rebuilt and installed again the same day with tam-atom 0.6.19 and libtam
-  0.43.1, which send Wayland messages through libtam-wire. Waiting for
-  Fred to try it. The build before it is
+  0.43.1, which send Wayland messages through libtam-wire. Fred tried
+  it: "works well". The build before it is
   ~/.local/bin/tam-keys-0.3.4-atom-0.6.18.
 
   0.3.3 on dev (W21, KB25): "Change keys" on an action's details, with
