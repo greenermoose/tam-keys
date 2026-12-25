@@ -239,16 +239,61 @@ int main(int argc, char **argv)
 
 	/* Adding a taken chord names both owners and requires explicit replacement */
 	new_macro(NULL, &app);
-	assert(atom_entry_text_set(app.draft_id, "greeting") == 0);
 	assert(atom_entry_text_set(app.draft_description, "Greeting") == 0);
 	assert(atom_entry_text_set(app.draft_key, "Meta+Alt+m") == 0);
 	assert(atom_entry_text_set(app.draft_text, "Hello there") == 0);
 	save_macro(NULL, &app);
 	assert(app.editing && app.pending_replace);
-	assert(strstr(atom_label_text_get(app.draft_error), "greeting") != NULL);
-	assert(strstr(atom_label_text_get(app.draft_error), "signature") != NULL);
+	assert(strstr(atom_label_text_get(app.draft_error), "Signature") != NULL);
 	replace_action(NULL, &app);
 	assert(!app.editing && app.actions.count == 3);
+
+	/* The ID comes from the name and never lands on an existing action. */
+	static const struct { const char *name, *id; } made[] = {
+		{ "May I close?", "may-i-close" },
+		{ "May I close?", "may-i-close-2" },
+		{ "May I close?", "may-i-close-3" },
+		{ "日本語", "custom-action" },
+		{ "???", "custom-action-2" },
+	};
+	for (size_t i = 0; i < COUNT(made); i++) {
+		size_t before = app.actions.count;
+		new_macro(NULL, &app);
+		assert(!app.more_open);
+		assert(atom_entry_text_set(app.draft_description, made[i].name) == 0);
+		assert(atom_entry_text_set(app.draft_text, "Body") == 0);
+		save_macro(NULL, &app);
+		assert(!app.editing && app.actions.count == before + 1);
+		assert(strcmp(selected_action(&app)->id, made[i].id) == 0);
+		assert(strcmp(selected_action(&app)->title, made[i].name) == 0);
+	}
+
+	/* A blank name is refused; renaming keeps the ID. */
+	new_macro(NULL, &app);
+	assert(atom_entry_text_set(app.draft_text, "Body") == 0);
+	save_macro(NULL, &app);
+	assert(app.editing && strstr(atom_label_text_get(app.draft_error), "name"));
+	toggle_more(NULL, &app);
+	assert(app.more_open);
+	cancel_editor(NULL, &app);
+	size_t total = app.actions.count;
+	edit_macro(NULL, &app);
+	char kept[TAM_ACTIONS_MAX_ID + 1];
+	snprintf(kept, sizeof(kept), "%s", app.original_id);
+	assert(atom_entry_text_set(app.draft_description, "Renamed") == 0);
+	save_macro(NULL, &app);
+	assert(!app.editing && app.actions.count == total);
+	assert(strcmp(selected_action(&app)->id, kept) == 0);
+	assert(strcmp(selected_action(&app)->title, "Renamed") == 0);
+
+	/* Sequence and token open by themselves when the action has them. */
+	assert(atom_entry_text_set(app.macros.search, ":sig") == 0);
+	filter_macros(NULL, &app);
+	edit_macro(NULL, &app);
+	assert(app.editing && app.more_open);
+	cancel_editor(NULL, &app);
+	assert(atom_entry_text_set(app.macros.search, "") == 0);
+	filter_macros(NULL, &app);
 
 	/* Stale edit refuses and preserves both external file and user draft */
 	edit_macro(NULL, &app);

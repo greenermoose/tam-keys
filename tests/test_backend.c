@@ -207,7 +207,7 @@ static void test_chord_changes(void) {
 	/* Taking a command's chord keeps the command; order stays. */
 	assert(tk_backend_load_actions(NULL, 0, &st));
 	assert(!SET("files", 0, "Meta+y", false));
-	assert(needs && strstr(err, "files") && strstr(err, "tool"));
+	assert(needs && strstr(err, "Tool"));
 	assert(SET("files", 0, "Meta+y", true));
 	assert(tk_backend_load_actions(NULL, 0, &st));
 	assert(!st.load_error[0]);
@@ -331,8 +331,7 @@ static void test_actions_backend(void) {
 	assert(!tk_backend_save_action(&st, NULL, 0, &clash, false, &needs_replace,
 	                               err, sizeof(err)));
 	assert(needs_replace);
-	assert(strstr(err, "greeting") != NULL);
-	assert(strstr(err, "signature") != NULL);
+	assert(strstr(err, "Signature") != NULL);
 
 	/* Explicit replacement succeeds and takes over the chord cleanly */
 	assert(tk_backend_save_action(&st, NULL, 0, &clash, true, &needs_replace,

@@ -768,11 +768,11 @@ static bool normalize_chord_input(const char *raw, const char *context,
 	}
 
 	if (tam_actions_parse_key(candidate, key_out) != 0) {
-		snprintf(err_buf, err_len, "Invalid chord: %s", candidate);
+		snprintf(err_buf, err_len, "Invalid shortcut: %s", candidate);
 		return false;
 	}
 	if (tam_actions_format_key(key_out, spec_out, spec_cap) < 0) {
-		snprintf(err_buf, err_len, "Could not format chord: %s", candidate);
+		snprintf(err_buf, err_len, "Could not format shortcut: %s", candidate);
 		return false;
 	}
 	return true;
@@ -960,7 +960,7 @@ static bool chord_allowed(const char *context, enum tam_action_kind kind,
 	else if (meta && !desktop && !macro)
 		rule = "Meta belongs to the desktop. Only Meta+Alt text macros use it elsewhere.";
 	else if (desktop && !meta && (ctrl || alt))
-		rule = "Ctrl and Alt belong to applications. A desktop chord with them needs Meta.";
+		rule = "Ctrl and Alt belong to applications. A desktop shortcut with them needs Meta.";
 	else if (k->mods == TAM_ACTION_MOD_ALT &&
 	         (s == TAM_KEYSYM_Left || s == TAM_KEYSYM_Right || fkey))
 		rule = "The Linux console switches terminals with Alt+Left, Alt+Right and Alt+F1 to Alt+F12.";
@@ -1131,9 +1131,8 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 						if (out_needs_replace)
 							*out_needs_replace = true;
 						snprintf(err_buf, err_len,
-						         "Conflict on %s: '%s' (%s) conflicts with '%s' (\"%s\", %s:%u). Confirm Replace existing to take over this chord.",
-						         chord_spec, edit->id, context,
-						         other->id, other->title,
+						         "%s is already the shortcut for \"%s\" (%s:%u). Choose Replace existing to take it over.",
+						         chord_spec, other->title,
 						         other->file[0] ? other->file : "actions",
 						         other->line);
 						free(cur_raw);
@@ -1162,8 +1161,8 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 					if (out_needs_replace)
 						*out_needs_replace = true;
 					snprintf(err_buf, err_len,
-					         "Conflict on %s: '%s' (%s) conflicts with compositor binding \"%s\". Confirm Replace existing to save anyway.",
-					         chord_spec, edit->id, context, rows[r].does);
+					         "%s is already a desktop shortcut for \"%s\". Choose Replace existing to save anyway.",
+					         chord_spec, rows[r].does);
 					free(cur_raw);
 					return false;
 				}
@@ -1184,7 +1183,7 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 		                                       &next_buf, &next_len)) {
 			free(work_buf);
 			snprintf(err_buf, err_len,
-			         "Could not remove taken chord from '%s'.",
+			         "Could not remove the shortcut from '%s'.",
 			         user_conflict_owner->id);
 			return false;
 		}
@@ -1346,7 +1345,7 @@ bool tk_backend_set_chord(const tk_actions_state_t *state,
 		if (tam_actions_parse_key(chord, &k) == 0 &&
 		    strcmp(a->context, "editor") == 0) {
 			snprintf(err_buf, err_len,
-			         "Editor chords need their modifiers, for example Meta+Alt+%s.",
+			         "Editor shortcuts need their modifiers, for example Meta+Alt+%s.",
 			         chord);
 			return false;
 		}

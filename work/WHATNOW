@@ -3,9 +3,14 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-25, with W22
+Updated: 2026-12-25, with W23
 
 STATE
+
+  0.3.5 on dev (W23): New action asks for a name, the text and an optional
+  shortcut; the ID is made from the name. Installed in ~/.local/bin on
+  bosgame. Fred has not tried it. The build before it is
+  ~/.local/bin/tam-keys-0.3.4-atom-0.6.19.
 
   0.3.4 on dev (W22): an action's own shortcut is no longer reported as a
   conflict, and the shortcut list shows an action's ID, context and

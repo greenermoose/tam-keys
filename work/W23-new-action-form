@@ -1,0 +1,40 @@
+W23 A SIMPLER NEW ACTION FORM (0.3.5)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred, with a screenshot of the New text action form: "Make creating a
+  new macro (action) more intuititive. Why do we ask the user for the
+  Action ID and Title? It's confusing. What makes more intuitive sense to
+  me is Action Name and Literal Text. Clean up this UI to make it a nicer
+  experience." Then, on the written plan: "Start the plan".
+
+DONE
+
+  - The form is Action name, Literal text, an optional Keyboard shortcut
+    with Record beside it, then Save and Cancel. Sequence and Token are
+    behind "More ways to run it", open when the action already has one.
+  - A new action's ID is made from its name and numbered until unused, so
+    it cannot overwrite an action. Renaming keeps the ID.
+  - A blank name is refused. Conflict and shortcut messages use the
+    action's title and say "shortcut".
+  - Record in this form now captures the whole chord, as Change keys
+    does. It no longer adds Meta+Alt to a single key.
+
+VERIFIED
+
+  make test and make sanitize pass, built against tam-atom 0.6.20. The
+  form was rendered offscreen, closed and open. Nobody has used it on a
+  real display.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Installed in ~/.local/bin on bosgame. The old build is
+  tam-keys-0.3.4-atom-0.6.19 beside it. Fred has not tried 0.3.5 yet.

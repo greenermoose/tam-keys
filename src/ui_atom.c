@@ -52,8 +52,10 @@ struct app {
 	size_t nfiltered_actions;
 	atom_widget *new_macro_btn;
 	bool bindings_available, updating, editing, pending_replace;
-	atom_widget *draft_id, *draft_key, *draft_sequence, *draft_token;
+	atom_widget *draft_key, *draft_sequence, *draft_token;
 	atom_widget *draft_description, *draft_text, *draft_error, *key_status, *replace_btn;
+	atom_widget *more_box;
+	bool more_open;
 	char original_key[TK_MAX_KEY], original_id[TAM_ACTIONS_MAX_ID + 1];
 	char draft_context[64], delete_key[TK_MAX_KEY];
 	enum tam_action_kind draft_kind;
@@ -260,7 +262,7 @@ static void macro_key_changed(atom_widget *w, void *data)
 			atom_visible_set(app->replace_btn, false);
 		const char *raw = atom_entry_text_get(w);
 		atom_label_text_set(app->key_status,
-			(raw && *raw) ? "Checked on Save" : "Optional (leave blank for search-only or sequence/token)");
+			(raw && *raw) ? "Checked on Save" : "Leave blank to find it by searching");
 		return;
 	}
 	char key[TK_MAX_KEY], conflict[TK_MAX_FIELD];
@@ -289,7 +291,7 @@ static void close_editor(struct app *app)
 	app->pending_replace = false;
 	app->original_key[0] = '\0';
 	app->original_id[0] = '\0';
-	app->draft_id = NULL;
+	app->more_box = NULL;
 	app->draft_sequence = NULL;
 	app->draft_token = NULL;
 	app->replace_btn = NULL;
@@ -352,36 +354,44 @@ static void trim_copy(char *dst, size_t cap, const char *src)
 	dst[len] = '\0';
 }
 
-static void derive_action_id(const char *title, const char *chord_text,
-                             char *out, size_t cap)
+/* The ID is made from the name and numbered until no loaded action has it,
+ * so saving a new action never overwrites one. */
+static void new_action_id(const tk_actions_state_t *actions, const char *name,
+                          char *out, size_t cap)
 {
-	const char *src = (title && *title) ? title : chord_text;
+	char base[TAM_ACTIONS_MAX_ID + 1];
 	size_t pos = 0;
-	bool last_sep = false;
-	for (const char *p = src; p && *p && pos + 1 < cap; p++) {
+	for (const char *p = name; *p && pos + 1 < sizeof(base); p++) {
 		unsigned char c = (unsigned char)*p;
-		if (isalnum(c)) {
-			out[pos++] = (char)tolower(c);
-			last_sep = false;
-		} else if ((c == '-' || c == '_' || c == '.' || isspace(c)) &&
-		           pos > 0 && !last_sep) {
-			out[pos++] = '-';
-			last_sep = true;
-		}
+		if (c < 128 && isalnum(c))
+			base[pos++] = (char)tolower(c);
+		else if ((c == '-' || c == '_' || c == '.' || isspace(c)) &&
+		         pos > 0 && base[pos - 1] != '-')
+			base[pos++] = '-';
 	}
-	while (pos > 0 && (out[pos - 1] == '-' || out[pos - 1] == '_' || out[pos - 1] == '.'))
+	while (pos > 0 && base[pos - 1] == '-')
 		pos--;
-	out[pos] = '\0';
-	if (pos == 0)
-		snprintf(out, cap, "custom-action");
+	base[pos] = '\0';
+	if (!pos)
+		snprintf(base, sizeof(base), "custom-action");
+
+	snprintf(out, cap, "%s", base);
+	for (unsigned n = 2;; n++) {
+		size_t i = 0;
+		while (i < actions->count && strcmp(actions->items[i].id, out) != 0)
+			i++;
+		if (i == actions->count)
+			return;
+		char suffix[16];
+		int len = snprintf(suffix, sizeof(suffix), "-%u", n);
+		snprintf(out, cap, "%.*s%s", (int)cap - 1 - len, base, suffix);
+	}
 }
 
 static void save_action_impl(struct app *app, bool allow_replace)
 {
 	tk_action_edit_t edit;
 	memset(&edit, 0, sizeof(edit));
-	trim_copy(edit.id, sizeof(edit.id),
-	          app->draft_id ? atom_entry_text_get(app->draft_id) : app->original_id);
 	trim_copy(edit.title, sizeof(edit.title), atom_entry_text_get(app->draft_description));
 	trim_copy(edit.chord, sizeof(edit.chord), atom_entry_text_get(app->draft_key));
 	if (app->draft_sequence)
@@ -390,8 +400,15 @@ static void save_action_impl(struct app *app, bool allow_replace)
 	if (app->draft_token)
 		trim_copy(edit.token, sizeof(edit.token),
 		          atom_entry_text_get(app->draft_token));
-	if (!edit.id[0])
-		derive_action_id(edit.title, edit.chord, edit.id, sizeof(edit.id));
+	if (!edit.title[0]) {
+		atom_label_text_set(app->draft_error, "Give the action a name.");
+		return;
+	}
+	/* Renaming keeps the ID, so whatever refers to the action still does. */
+	if (app->original_id[0])
+		snprintf(edit.id, sizeof(edit.id), "%s", app->original_id);
+	else
+		new_action_id(&app->actions, edit.title, edit.id, sizeof(edit.id));
 	snprintf(edit.context, sizeof(edit.context), "%s",
 	         app->draft_context[0] ? app->draft_context : "editor");
 	edit.kind = app->draft_kind;
@@ -574,6 +591,19 @@ static void save_macro(atom_widget *w, void *data)
 	atom_focus(app->macros.list);
 }
 
+static void show_more(struct app *app, bool open)
+{
+	app->more_open = open;
+	atom_visible_set(app->more_box, open);
+}
+
+static void toggle_more(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	show_more(app, !app->more_open);
+}
+
 static void open_action_editor(struct app *app, const tk_action_t *action)
 {
 	if (app->editing || app->view != MACROS)
@@ -611,25 +641,28 @@ static void open_action_editor(struct app *app, const tk_action_t *action)
 	atom_disabled_set(app->macros.list, true);
 	app->preview = NULL;
 	atom_widget *detail = new_detail(&app->macros);
-	label(detail, action ? "Edit action" : "New text action", "heading", false);
-	label(detail, "Action ID", NULL, false);
-	app->draft_id = atom_entry_add(detail);
-	if (action)
-		atom_entry_editable_set(app->draft_id, false);
-	label(detail, "Title", NULL, false);
+	label(detail, action ? "Edit action" : "New action", "heading", false);
+	label(detail, "Action name", NULL, false);
 	app->draft_description = atom_entry_add(detail);
-	label(detail, "Chord (e.g. Meta+Alt+m)", NULL, false);
-	app->draft_key = atom_entry_add(detail);
-	button(detail, "Record key", start_recording, app);
-	app->key_status = label(detail, "", "muted", true);
-	label(detail, "Sequence (optional, e.g. m s)", NULL, false);
-	app->draft_sequence = atom_entry_add(detail);
-	label(detail, "Token (optional, e.g. :sig)", NULL, false);
-	app->draft_token = atom_entry_add(detail);
 	label(detail, app->draft_kind == TAM_ACTION_TEMPLATE ? "Template text" : "Literal text",
 	      NULL, false);
 	app->draft_text = atom_text_view_add(detail);
 	atom_min_size(app->draft_text, 0, 160);
+	label(detail, "Keyboard shortcut (optional)", NULL, false);
+	atom_widget *shortcut = atom_box_add(detail, ATOM_HORIZONTAL);
+	atom_box_padding_set(shortcut, 0);
+	app->draft_key = atom_entry_add(shortcut);
+	atom_expand(app->draft_key, 1, 0);
+	button(shortcut, "Record", record_chord, app);
+	app->key_status = label(detail, "", "muted", true);
+	button(detail, "More ways to run it", toggle_more, app);
+	app->more_box = atom_box_add(detail, ATOM_VERTICAL);
+	atom_box_padding_set(app->more_box, 0);
+	label(app->more_box, "Sequence (e.g. m s)", NULL, false);
+	app->draft_sequence = atom_entry_add(app->more_box);
+	label(app->more_box, "Token (e.g. :sig)", NULL, false);
+	app->draft_token = atom_entry_add(app->more_box);
+	show_more(app, first_seq[0] || first_tok[0]);
 	app->draft_error = label(detail, "", "danger", true);
 	atom_widget *actions = atom_box_add(detail, ATOM_HORIZONTAL);
 	atom_widget *save = button(actions, "Save", save_macro, app);
@@ -639,8 +672,7 @@ static void open_action_editor(struct app *app, const tk_action_t *action)
 	atom_on(app->draft_key, ATOM_CHANGED, macro_key_changed, app);
 
 	if (action) {
-		if (atom_entry_text_set(app->draft_id, action->id) != 0 ||
-		    atom_entry_text_set(app->draft_description, action->title) != 0 ||
+		if (atom_entry_text_set(app->draft_description, action->title) != 0 ||
 		    atom_entry_text_set(app->draft_key, first_chord) != 0 ||
 		    atom_entry_text_set(app->draft_sequence, first_seq) != 0 ||
 		    atom_entry_text_set(app->draft_token, first_tok) != 0 ||
@@ -650,7 +682,7 @@ static void open_action_editor(struct app *app, const tk_action_t *action)
 		}
 	}
 	macro_key_changed(app->draft_key, app);
-	atom_focus(action ? app->draft_description : app->draft_id);
+	atom_focus(app->draft_description);
 }
 
 static void open_editor(struct app *app, const tk_macro_t *macro)

@@ -4,7 +4,7 @@
 Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
 and an opt-in EFL (Elementary) interface.
 
-- **Current version:** `0.3.4` (branch `dev`)
+- **Current version:** `0.3.5` (branch `dev`)
 - **Progress:** 2 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed, keyboard diagram planned; PH03 done 2026-12-25 after Fred's trials; PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
@@ -74,6 +74,7 @@ Fred decided these on 2026-11-27:
 | **0.3.2** | Browse application keys (KB24) | Done (2026-12-24) |
 | **0.3.3** | Change key bindings (KB25) | Done (2026-12-24) |
 | **0.3.4** | Stop reporting an action's own shortcut as a conflict | Done (2026-12-25). [W22](work/W22-own-shortcut-conflict) |
+| **0.3.5** | Ask for a name and text when creating an action | Done (2026-12-25). [W23](work/W23-new-action-form) |
 
 ### Phase PH04: Retire Quickshell Keybinding Explorer (1.0.0) — [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md)
 
