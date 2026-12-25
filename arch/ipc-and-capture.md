@@ -25,6 +25,19 @@ splits `action` into `dispatcher` and `arg` (mapping `spawn` to `exec` for
 catalog compatibility while preserving the display dispatcher), and uses
 `desc` as the human-readable description.
 
+## Composer events
+
+The graphical explorer keeps one more connection open and sends
+`subscribe chord\n`. `src/ui_atom.c` watches it in the Ta loop, one read per
+wakeup, and `src/composer.c` turns each `event\tchord.*` line into the
+preview. There is no timer or polling. Reload reconnects.
+
+- `next` items are `key:label`, joined by commas. A comma starts a new item
+  only when a key name and `:` follow, so titles may contain commas.
+- tam-pane cuts `next` at 255 bytes. The last item of a list that long is
+  dropped and `matches` minus the items shown is reported as not shown.
+- Outside a sequence only the match count is sent, not the matches.
+
 ## Wayland shortcut inhibition (`zwp_keyboard_shortcuts_inhibit_manager_v1`)
 
 In Capture Mode (**Try a shortcut** or Macro **Record key**):

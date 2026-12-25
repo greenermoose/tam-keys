@@ -1,7 +1,7 @@
 # P03: One place to find and change keys (0.3.x)
 
-**Status:** in progress, 0.3.0 to 0.3.3. KB11 (`0.3.0`) is done. Next:
-KB14, after tam-pane KB13.
+**Status:** in progress, 0.3.0 to 0.3.3. KB11 (`0.3.0`) and KB14 (`0.3.1`)
+are done. Next: KB24.
 
 ## Goal
 
@@ -46,7 +46,7 @@ next free one and keep the KB number.
 
 ### KB14 — Preview the composer live (0.3.1)
 
-- **Status:** todo
+- **Status:** done 2026-12-24, 0.3.1 ([W19](../work/W19-composer-preview))
 - **Who:** agent
 - **Needs:** KB11, KB13
 - **Claim:** src/, tests/

@@ -1,0 +1,40 @@
+W19 COMPOSER PREVIEW (KB14, 0.3.1)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Plan: do the next work slice of tam-keys"
+  Fred: "Start the plan"
+
+DONE
+
+  - src/composer.c turns tam-pane chord events into preview state;
+    src/ui_atom.c subscribes and draws the Composer card.
+  - tests/test_composer.c covers each step, each way of clearing, escaped
+    text, commas, a cut list, split reads and an overlong line. The
+    workflow test sends events over a stand-in socket into the Ta loop.
+  - make test and make sanitize pass, built against tam-atom 0.6.12 as
+    committed.
+  - Against an isolated headless tam-pane 0.9.2, opening and closing the
+    composer gave chord.start and chord.cancel lines in the form the
+    parser reads. The card was checked in offscreen renders.
+
+FAILED
+
+  - Wrapping the next keys as one label hid a key behind an ellipsis, so
+    the card now puts three on a line.
+  - grim cannot capture the headless compositor.
+
+NOT TRIED
+
+  - A live sequence: the next-key list was tested with written events
+    only. No screen lock trial; it relies on tam-pane's chord.cancel.
+  - Not installed.
+
+HANDOFF
+
+  KB14 is done. Next is KB24 (0.3.2). KT4 can follow once tam-pane and
+  tam-keys are installed.

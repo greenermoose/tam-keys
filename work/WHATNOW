@@ -3,9 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W18
+Updated: 2026-12-24, with W19
 
 STATE
+
+  0.3.1 on dev (W19, KB14): a Composer card previews tam-pane's
+  one-handed composer from its chord events (tam-pane 0.9.2). Not
+  installed.
 
   0.3.0 on dev (W18, KB11): reads the shared actions file through
   libtam-actions when it exists and falls back to macros.json when it
@@ -14,7 +18,6 @@ STATE
   mismatch), and unavailability reasons; marks commands apart from
   literal text; saves through libtam-actions with explicit conflict
   replacement naming both owners and stale-file protection.
-  KB14 waits for tam-pane KB13.
 
   W17 (documents only). Keyboard slices are in
   plans/P03-app-keymaps-and-rebinding.md.
@@ -63,17 +66,20 @@ STATE
 
 NEXT
 
-  1. Build 0.2.10: the physical keyboard diagram tab with live evdev and
-     XKB highlighting. See the phase 2 plan.
-  2. Build 0.2.10: the one-handed chord composer preview in the same
-     plan.
+  1. KB24 (0.3.2), browse application keys: plans/P03.
+  2. Later, outside the numbered slices: the keyboard diagram and chord
+     composer view in the phase 2 plan. They need new version numbers.
 
 WAITING FOR FRED
 
-  Nothing.
+  KT4, using sequences one-handed, once builds are installed.
 
 WATCH OUT
 
+  - tam-pane cuts the composer's next-key list at 255 bytes; the card
+    says how many are missing. The fix belongs in tam-pane.
+  - A long wrapped Ta label can hide text behind an ellipsis, so the
+    card breaks its own lines.
   - Selecting a row or pressing a key in Capture Mode never runs a
     binding. Keep inhibition scoped to explicit capture.
   - Catalog metadata attaches only when modmask, key, dispatcher, and

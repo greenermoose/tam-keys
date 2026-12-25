@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Exercise the Ta callbacks offscreen with isolated bindings and macro files. */
 #include <assert.h>
+#include <sys/socket.h>
 
 #include "../src/ui_atom.c"
 
@@ -23,6 +24,40 @@ static void check_browser_height(atom_widget *win, const struct browser *browser
 	assert(bottom_gap >= 0 && bottom_gap < 32);
 }
 
+/* Recorded composer events arrive over a stand-in tam-pane socket and are
+ * read by the Ta loop. */
+static void check_composer(struct app *app, const char *dir)
+{
+	char path[512], request[64] = {0};
+	snprintf(path, sizeof(path), "%s.pane", dir);
+	int server = tam_sock_listen(path, 0600, 4);
+	assert(server >= 0);
+	assert(setenv("TAM_PANE_SOCKET", path, 1) == 0);
+	composer_connect(app);
+	assert(app->composer_fd >= 0);
+	int peer = accept(server, NULL, NULL);
+	assert(peer >= 0);
+	assert(tam_sock_read_line(peer, request, sizeof(request), 2000) > 0);
+	assert(strcmp(request, "subscribe chord") == 0);
+
+	static const char start[] = "OK\nevent\tchord.start\tmode=sequence\t"
+		"chord=Return\tfilter=\tmatches=1\tselected=0\tresult=\taction=\t"
+		"sequence=m\tnext=s:Signature\n";
+	assert(tam_write_all(peer, start, sizeof(start) - 1) == 0);
+	assert(tam_loop_iterate(atom_main_loop(), 2000) == 0);
+	assert(app->composer.active && app->composer.nnext == 1);
+	assert(atom_win_render(app->win));
+	assert(atom_geometry(app->composer_card).h > 0);
+	assert(strcmp(atom_label_text_get(app->composer_next), "s  Signature") == 0);
+
+	close(peer);
+	assert(tam_loop_iterate(atom_main_loop(), 2000) == 0);
+	assert(app->composer_fd < 0 && !app->composer.active);
+	close(server);
+	assert(unlink(path) == 0);
+	assert(unsetenv("TAM_PANE_SOCKET") == 0);
+}
+
 int main(int argc, char **argv)
 {
 	assert(argc == 2);
@@ -34,12 +69,13 @@ int main(int argc, char **argv)
 		"bind\tmods=Meta+Shift\tkey=code:20\tlocked=0\taction=tag:view\tdesc=Physical match\n");
 	assert(setenv("TAM_KEYS_BINDS_FILE", argv[1], 1) == 0);
 	assert(atom_init() == 0);
-	struct app app = { .win = atom_win_offscreen(1040, 720, 150) };
+	struct app app = { .win = atom_win_offscreen(1040, 720, 150), .composer_fd = -1 };
 	assert(app.win);
 	build_window(&app);
 	reload(NULL, &app);
 	show_view(&app, SHORTCUTS);
 	check_browser_height(app.win, &app.shortcuts);
+	check_composer(&app, argv[1]);
 
 	try_shortcut(NULL, &app);
 	assert(capture_key(&app, false, ATOM_KEY_1, ATOM_MOD_META | ATOM_MOD_SHIFT, "1", true));

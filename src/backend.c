@@ -82,6 +82,20 @@ static char *query_pane_binds(const char *socket_path) {
 	return query_pane_cmd(socket_path, "binds\n");
 }
 
+int tk_backend_composer_subscribe(void) {
+	static const char command[] = "subscribe chord\n";
+	char *path = resolve_pane_socket_path();
+	if (!path)
+		return -1;
+	int fd = tam_sock_connect(path, 2000);
+	free(path);
+	if (fd >= 0 && tam_write_all(fd, command, sizeof(command) - 1) < 0) {
+		close(fd);
+		fd = -1;
+	}
+	return fd;
+}
+
 static char *config_file_path(const char *env_override, const char *leaf) {
 	if (env_override) {
 		const char *ov = getenv(env_override);

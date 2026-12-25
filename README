@@ -34,6 +34,14 @@ WHAT IT DOES
     letters, digits, punctuation, and navigation keys, plus a list of
     other modifier combinations and unmodified keys.
 
+  Composer Preview:
+    While tam-pane's one-handed composer is open, a card above the current
+    view shows its mode, chord, menu filter and match count, and in a
+    sequence the steps so far and the next keys with their titles. It
+    listens to composer events only, never to typed text. It clears when
+    the composer closes, on Reload (Ctrl+U) and if tam-pane disconnects;
+    Reload also reconnects.
+
   Try a Shortcut (Capture Mode):
     Requests a zwp_keyboard_shortcuts_inhibit_manager_v1 inhibitor for
     the tam-keys window while focused so bound combinations (Meta+K,

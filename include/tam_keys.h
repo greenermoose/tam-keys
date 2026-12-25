@@ -252,7 +252,44 @@ size_t tk_filter_actions(const tk_action_t *actions, size_t count,
 void tk_enrich_rows_with_actions(tk_row_t *rows, size_t nrows,
                                  const tk_actions_state_t *actions);
 
+/* ---- Composer preview (KB14, src/composer.c) ---- */
+
+#define TK_COMPOSER_MAX_NEXT 64u
+
+typedef struct {
+	char key[32];
+	char label[128];
+} tk_composer_next_t;
+
+typedef struct {
+	bool active;
+	char mode[24];
+	char chord[64];
+	char filter[64];
+	char sequence[128];
+	size_t matches; /* entries in the composer; may exceed nnext */
+	tk_composer_next_t next[TK_COMPOSER_MAX_NEXT];
+	size_t nnext;
+} tk_composer_t;
+
+typedef struct {
+	char line[4096];
+	size_t len;
+	bool overlong;
+} tk_composer_stream_t;
+
+/* Both return true when the state changed. */
+bool tk_composer_apply(tk_composer_t *composer, const char *line);
+bool tk_composer_feed(tk_composer_stream_t *stream, tk_composer_t *composer,
+                      const char *bytes, size_t n);
+void tk_composer_clear(tk_composer_t *composer);
+
 /* ---- Live compositor & system backend (src/backend.c) ---- */
+
+/* Connect to tam-pane and subscribe to composer events only. Returns a
+ * descriptor to read event lines from, or -1. */
+int tk_backend_composer_subscribe(void);
+
 
 /* Query live bindings from tam-pane ($TAM_PANE_SOCKET),
  * load user metadata from $XDG_CONFIG_HOME/tamlinux/keybindings-metadata.json,

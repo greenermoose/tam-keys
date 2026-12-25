@@ -5,10 +5,14 @@
 #include "tam_keys.h"
 #include "tam_keys_ui.h"
 
+#include <tam.h>
+
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 enum view { SHORTCUTS, MACROS, AVAILABILITY, CAPTURE };
 
@@ -30,6 +34,10 @@ struct app {
 	atom_widget *mods, *groups, *sort, *reset;
 	atom_widget *availability_scroll, *availability_content;
 	atom_widget *preview;
+	tk_composer_t composer;
+	tk_composer_stream_t composer_stream;
+	int composer_fd;
+	atom_widget *composer_card, *composer_summary, *composer_steps, *composer_next;
 	tk_row_t *rows, *filtered;
 	size_t nrows, nfiltered;
 	tk_macro_t *all_macros, *filtered_macros;
@@ -1141,9 +1149,85 @@ static void availability(struct app *app)
 	tk_availability_free(&model);
 }
 
+/* Short lines of our own: a long wrapped list can lose a key to the
+ * toolkit's ellipsis. */
+static const char *composer_separator(size_t i)
+{
+	return !i ? "" : i % 3 ? "   ·   " : "\n";
+}
+
+static void show_composer(struct app *app)
+{
+	const tk_composer_t *c = &app->composer;
+	atom_visible_set(app->composer_card, c->active);
+	if (!c->active)
+		return;
+	char text[512];
+	bool sequence = strcmp(c->mode, "sequence") == 0;
+	snprintf(text, sizeof(text), "%s%s%s%s%s · %zu %s",
+		sequence ? "Sequence" :
+			strcmp(c->mode, "building") == 0 ? "Building a chord" : "Ready",
+		c->chord[0] ? " · " : "", c->chord,
+		c->filter[0] ? " · filter: " : "", c->filter,
+		c->matches, sequence ? "next" : c->matches == 1 ? "match" : "matches");
+	atom_label_text_set(app->composer_summary, text);
+	snprintf(text, sizeof(text), "Steps: %s",
+		c->sequence[0] ? c->sequence : "none yet");
+	atom_label_text_set(app->composer_steps, text);
+	atom_visible_set(app->composer_steps, sequence);
+
+	tam_str_t next = tam_str_new("");
+	for (size_t i = 0; next && i < c->nnext; i++)
+		next = tam_str_cat_printf(next, "%s%s  %s",
+			composer_separator(i), c->next[i].key, c->next[i].label);
+	if (next && c->matches > c->nnext)
+		next = tam_str_cat_printf(next, "%s%zu more not shown",
+			c->nnext ? "\n" : "", c->matches - c->nnext);
+	atom_label_text_set(app->composer_next, next ? next : "");
+	atom_visible_set(app->composer_next, sequence);
+	tam_str_free(next);
+}
+
+static void composer_close(struct app *app)
+{
+	if (app->composer_fd >= 0) {
+		atom_loop_unwatch(atom_main_loop(), app->composer_fd);
+		close(app->composer_fd);
+		app->composer_fd = -1;
+	}
+	app->composer_stream = (tk_composer_stream_t){0};
+	tk_composer_clear(&app->composer);
+	show_composer(app);
+}
+
+/* One read per wakeup, so a ready descriptor never blocks. */
+static void composer_ready(int fd, unsigned events, void *data)
+{
+	(void)events;
+	struct app *app = data;
+	char bytes[2048];
+	ssize_t n = read(fd, bytes, sizeof(bytes));
+	if (n < 0 && errno == EINTR)
+		return;
+	if (n <= 0)
+		composer_close(app);
+	else if (tk_composer_feed(&app->composer_stream, &app->composer, bytes, (size_t)n))
+		show_composer(app);
+}
+
+static void composer_connect(struct app *app)
+{
+	composer_close(app);
+	app->composer_fd = tk_backend_composer_subscribe();
+	if (app->composer_fd >= 0 && atom_loop_watch(atom_main_loop(),
+	    app->composer_fd, TAM_FD_READ, composer_ready, app) != 0)
+		composer_close(app);
+}
+
 static void reload(atom_widget *w, void *data)
 {
 	struct app *app = data;
+	composer_connect(app);
 	free(app->rows);
 	app->bindings_available = tk_backend_load_rows(false, &app->rows, &app->nrows);
 	if (!app->editing) {
@@ -1334,6 +1418,12 @@ static void build_window(struct app *app)
 	atom_expand(app->status, 1, 0);
 	button(header, "Close", close_window, app);
 
+	app->composer_card = card(root, "Composer");
+	app->composer_summary = label(app->composer_card, "", "heading", true);
+	app->composer_steps = label(app->composer_card, "", "muted", true);
+	app->composer_next = label(app->composer_card, "", "muted", true);
+	atom_visible_set(app->composer_card, false);
+
 	for (size_t i = 0; i < COUNT(app->views); i++) {
 		app->views[i] = atom_box_add(root, ATOM_VERTICAL);
 		atom_expand(app->views[i], 1, 1);
@@ -1388,7 +1478,7 @@ int tk_ui_run(int argc, char **argv, const char *initial_section, int auto_close
 {
 	(void)argc;
 	(void)argv;
-	struct app app = {0};
+	struct app app = {.composer_fd = -1};
 	int result = 1;
 	if (atom_init() != 0) {
 		fprintf(stderr, "tam-keys: %s\n", atom_error());
@@ -1413,6 +1503,10 @@ int tk_ui_run(int argc, char **argv, const char *initial_section, int auto_close
 	result = atom_run();
 
 done:
+	if (app.composer_fd >= 0) {
+		atom_loop_unwatch(atom_main_loop(), app.composer_fd);
+		close(app.composer_fd);
+	}
 	atom_shutdown();
 	free(app.rows);
 	free(app.filtered);

@@ -39,7 +39,7 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 	-Iinclude -Isrc -I$(OUT) -I$(LIBTAM_INC) \
 	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c
+CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c src/composer.c
 CORE_OBJS = $(patsubst src/%.c,$(OUT)/%.o,$(CORE_SRCS))
 
 TAM_MACRO ?= $(or $(abspath $(wildcard ../tam-twig/src/commands/tam-macro/build/tam-macro)),tam-macro)
@@ -60,7 +60,7 @@ CORE_LIBS = $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP) $(LIBTAM)
 UI_LIBS = $(ATOM_LIB) $(CORE_LIBS)
 UI_DEPS = $(ATOM_LIB) $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP)
 
-TEST_NAMES = test_json test_model test_catalog test_macros test_backend
+TEST_NAMES = test_json test_model test_catalog test_macros test_backend test_composer
 TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))
 
 .PHONY: all _all test _test sanitize _sanitize install _install uninstall _uninstall clean _clean ensure-atom
