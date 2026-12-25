@@ -3,14 +3,19 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-25, with W21
+Updated: 2026-12-25, with W22
 
 STATE
 
+  0.3.4 on dev (W22): an action's own shortcut is no longer reported as a
+  conflict, and the shortcut list shows an action's ID, context and
+  routes. Installed in ~/.local/bin on bosgame with tam-atom 0.6.16; Fred
+  has not tried it.
+
   0.3.3 on dev (W21, KB25): "Change keys" on an action's details, with
   named refusals and Undo (Ctrl+Z). Build with libtam 0.39.1 or comments
-  inside an edited action are lost. Installed in ~/.local/bin on bosgame.
-  Fred tried it there on 2026-12-25, rebuilt with tam-atom 0.6.16, and
+  inside an edited action are lost.
+  Fred tried it on bosgame on 2026-12-25, rebuilt with tam-atom 0.6.16, and
   said scrolling and the macro trial (KT3) both work. The macros are
   imported and one edited action is saved. He has not reported trying
   Change keys, sequences or typed tokens.
@@ -84,6 +89,7 @@ NEXT
 
 WAITING FOR FRED
 
+  0.3.4: no false conflicts in the Actions tab.
   KT4, using sequences one-handed. Change keys (0.3.3), which can now be
   tried because the actions file exists. The builds are in ~/.local/bin on
   bosgame and tam-pane 0.9.2 is running.

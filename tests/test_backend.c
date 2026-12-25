@@ -368,11 +368,117 @@ static void test_actions_backend(void) {
 	rmdir(dir);
 }
 
+/* tam-pane lists an action's own chord as "action=action:<id>". That is not
+ * a conflict; another binding on the chord is. */
+static void test_own_binding_is_no_conflict(void) {
+	char dir[] = "/tmp/tam-keys-test-own-XXXXXX";
+	assert(mkdtemp(dir));
+	char actions_path[256], binds_path[256], ipc_path[256];
+	snprintf(actions_path, sizeof(actions_path), "%s/actions", dir);
+	snprintf(binds_path, sizeof(binds_path), "%s/binds", dir);
+	snprintf(ipc_path, sizeof(ipc_path), "%s/actions.ipc", dir);
+
+	const char *actions =
+		"version 1\n"
+		"action macro.q\n"
+		"  title Any questions?\n"
+		"  context editor\n"
+		"  chord Meta+Alt+q\n"
+		"  text Ask away.\n"
+		"end\n"
+		"action macro.r\n"
+		"  title Release\n"
+		"  context editor\n"
+		"  chord Meta+Alt+r\n"
+		"  text Release it.\n"
+		"end\n";
+	const char *binds =
+		"bind\tmods=Meta+Alt\tkey=q\tlocked=0\taction=action:macro.q\tdesc=Any questions?\n"
+		"bind\tmods=Meta+Alt\tkey=r\tlocked=0\taction=spawn reload\tdesc=Reload\n";
+	const char *ipc = "actions\tsha256=\tcount=2\tconflicts=0\n";
+	assert(tam_fs_write_atomic(actions_path, actions, strlen(actions), 0, 0644) >= 0);
+	assert(tam_fs_write_atomic(binds_path, binds, strlen(binds), 0, 0644) >= 0);
+	assert(tam_fs_write_atomic(ipc_path, ipc, strlen(ipc), 0, 0644) >= 0);
+
+	setenv("TAMLINUX_ACTIONS_FILE", actions_path, 1);
+	setenv("TAMLINUX_ACTIONS_SYS_DIR", "", 1);
+	setenv("TAMLINUX_ACTIONS_LOCAL_DIR", "", 1);
+	setenv("TAM_KEYS_ACTIONS_IPC_FILE", ipc_path, 1);
+	setenv("TAM_KEYS_BINDS_FILE", binds_path, 1);
+	setenv("TAMLINUX_MACRO_SKIP_RELOAD", "1", 1);
+
+	tk_row_t *rows = NULL;
+	size_t nrows = 0;
+	assert(tk_backend_load_rows(false, &rows, &nrows));
+	assert(nrows == 2);
+	tk_actions_state_t st = {0};
+	assert(tk_backend_load_actions(rows, nrows, &st));
+	assert(st.count == 2);
+
+	assert(st.items[0].conflict[0] == '\0');
+	assert(strstr(st.items[0].unavailable_reason, "Conflict") == NULL);
+
+	/* The panel shows the conflict on its own line, so the reasons under it
+	 * do not repeat it. */
+	assert(strstr(st.items[1].conflict, "Reload") != NULL);
+	assert(strstr(st.items[1].unavailable_reason, "Conflict") == NULL);
+
+	/* The shortcut list knows which row is the action's. */
+	tk_enrich_rows_with_actions(rows, nrows, &st);
+	size_t own = 0;
+	for (size_t i = 0; i < nrows; i++) {
+		if (!rows[i].is_action)
+			continue;
+		own++;
+		assert(strcmp(rows[i].action_id, "macro.q") == 0);
+	}
+	assert(own == 1);
+
+	/* Adding a sequence keeps the chord and asks for no replacement. */
+	tk_action_edit_t edit = {0};
+	snprintf(edit.id, sizeof(edit.id), "macro.q");
+	snprintf(edit.title, sizeof(edit.title), "Any questions?");
+	snprintf(edit.context, sizeof(edit.context), "editor");
+	snprintf(edit.chord, sizeof(edit.chord), "Meta+Alt+q");
+	snprintf(edit.sequence, sizeof(edit.sequence), "a q");
+	edit.kind = TAM_ACTION_TEXT;
+	edit.text = "Ask away.";
+	char err[TK_MAX_FIELD] = "";
+	bool needs_replace = false;
+	assert(tk_backend_save_action(&st, rows, nrows, &edit, false,
+	                              &needs_replace, err, sizeof(err)));
+	assert(!needs_replace);
+
+	/* A chord another binding owns is still refused. */
+	assert(tk_backend_load_actions(rows, nrows, &st));
+	snprintf(edit.id, sizeof(edit.id), "macro.new");
+	snprintf(edit.title, sizeof(edit.title), "New");
+	snprintf(edit.chord, sizeof(edit.chord), "Meta+Alt+r");
+	edit.sequence[0] = '\0';
+	assert(!tk_backend_save_action(&st, rows, nrows, &edit, false,
+	                               &needs_replace, err, sizeof(err)));
+	assert(needs_replace);
+
+	free(rows);
+	tk_actions_state_free(&st);
+	unsetenv("TAMLINUX_ACTIONS_FILE");
+	unsetenv("TAMLINUX_ACTIONS_SYS_DIR");
+	unsetenv("TAMLINUX_ACTIONS_LOCAL_DIR");
+	unsetenv("TAM_KEYS_ACTIONS_IPC_FILE");
+	unsetenv("TAM_KEYS_BINDS_FILE");
+	unsetenv("TAMLINUX_MACRO_SKIP_RELOAD");
+	unlink(actions_path);
+	unlink(binds_path);
+	unlink(ipc_path);
+	rmdir(dir);
+}
+
 int main(void) {
 	test_resolve_command_path();
 	test_fixture_load();
 	test_copy_clipboard_returns_promptly();
 	test_actions_backend();
+	test_own_binding_is_no_conflict();
 	test_chord_changes();
 	printf("test_backend: all checks passed\n");
 	return 0;

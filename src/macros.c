@@ -518,10 +518,6 @@ void tk_action_build_unavailable(tk_action_t *action,
 		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),
 		              "Disabled (pending review)");
 
-	if (action->conflict[0])
-		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),
-		              action->conflict);
-
 	if (pane_sha256 && pane_sha256[0] && file_sha256 && file_sha256[0] &&
 	    strcmp(pane_sha256, file_sha256) != 0) {
 		append_reason(action->unavailable_reason, sizeof(action->unavailable_reason),

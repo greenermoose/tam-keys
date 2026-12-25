@@ -1,0 +1,42 @@
+W22 STOP REPORTING AN ACTION'S OWN SHORTCUT AS A CONFLICT (0.3.4)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred, with a screenshot of "Conflict on Meta+Alt+q with compositor
+  binding: Any questions?" on that same action: "When I defined a sequence
+  for that, I get a warning. Is this intentional?" Then: "Yes, fix it as
+  tam-keys 0.3.4".
+
+DONE
+
+  - tam-pane lists an action's chord as "action:<id>". The parser kept
+    that as one word, while three places expect "action" and the ID apart.
+    tk_parse_pane_binds (src/model.c) now splits it.
+  - So an action no longer conflicts with its own chord, saving one no
+    longer asks for Replace existing because of it, and the shortcut list
+    shows an action's ID, context and routes. It never had before.
+  - The panel shows a real conflict once. It was repeated in the reasons
+    below it (src/macros.c).
+  - The new case in tests/test_backend.c uses tam-pane's real format. No
+    test did before, which is how this was missed.
+
+VERIFIED
+
+  The new test fails without the fix. make test and make sanitize pass,
+  built against tam-atom 0.6.16. On a copy of Fred's ten imported actions
+  and live bindings, 0.3.3 reports ten conflicts and 0.3.4 none. A chord
+  that another binding owns is still reported and refused. It also builds
+  against tam-atom 0.6.17.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Installed in ~/.local/bin on bosgame with tam-atom 0.6.16. The old build
+  is tam-keys-0.3.3 beside it. Fred has not tried 0.3.4 yet.

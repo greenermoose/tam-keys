@@ -646,6 +646,12 @@ size_t tk_parse_pane_binds(const char *text, tk_bind_t **out_binds) {
 					copy_clip(b->dispatcher, sizeof(b->dispatcher), action);
 					b->arg[0] = '\0';
 				}
+				/* tam-pane lists an action's chord as "action:<id>" */
+				if (b->arg[0] == '\0' &&
+				    strncmp(action, "action:", 7) == 0 && action[7]) {
+					copy_clip(b->dispatcher, sizeof(b->dispatcher), "action");
+					copy_clip(b->arg, sizeof(b->arg), action + 7);
+				}
 				/* Map tam-pane "spawn" to "exec" so BindingCatalog entries match */
 				if (strcmp(b->dispatcher, "spawn") == 0)
 					copy_clip(b->dispatcher, sizeof(b->dispatcher), "exec");
