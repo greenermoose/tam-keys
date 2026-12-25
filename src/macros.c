@@ -549,9 +549,20 @@ void tk_actions_list_free(tk_action_t *actions, size_t count) {
 		return;
 	for (size_t i = 0; i < count; i++) {
 		free(actions[i].triggers);
+		for (size_t a = 0; a < actions[i].argc; a++)
+			free(actions[i].argv[a]);
+		free(actions[i].argv);
 		free(actions[i].text);
 	}
 	free(actions);
+}
+
+void tk_undo_free(tk_undo_t *undo) {
+	if (!undo)
+		return;
+	free(undo->before);
+	free(undo->after);
+	memset(undo, 0, sizeof(*undo));
 }
 
 void tk_actions_state_free(tk_actions_state_t *state) {
@@ -566,6 +577,8 @@ static bool clone_action(const tk_action_t *src, tk_action_t *dst) {
 	*dst = *src;
 	dst->triggers = NULL;
 	dst->text = NULL;
+	dst->argv = NULL; /* filtered copies are only shown */
+	dst->argc = 0;
 	if (src->ntriggers > 0) {
 		dst->triggers = calloc(src->ntriggers, sizeof(*dst->triggers));
 		if (!dst->triggers)

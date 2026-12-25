@@ -1,7 +1,7 @@
 # P03: One place to find and change keys (0.3.x)
 
 **Status:** in progress, 0.3.0 to 0.3.3. KB11 (`0.3.0`) and KB14 (`0.3.1`)
-are done, and KB24 (`0.3.2`). Next: KB25.
+are done, as are KB24 (`0.3.2`) and KB25 (`0.3.3`).
 
 ## Goal
 
@@ -72,7 +72,9 @@ next free one and keep the KB number.
 
 ### KB25 — Change key bindings (0.3.3)
 
-- **Status:** todo
+- **Status:** done 2026-12-24, 0.3.3 ([W21](../work/W21-change-keys)). Covers
+  the shared actions file; application keys stay read-only because the
+  applications do not read it yet.
 - **Who:** agent
 - **Needs:** KB24
 - **Claim:** src/, tests/

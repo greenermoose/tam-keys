@@ -60,6 +60,11 @@ struct app {
 	tk_action_trigger_t *draft_extra_triggers;
 	size_t ndraft_extra_triggers;
 
+	bool changing_chord, full_chord;
+	size_t chord_index;
+	struct chord_pick { struct app *app; size_t index; } picks[8];
+	tk_undo_t undo; /* the last save of the actions file */
+
 	bool recording, capture_requested, has_match;
 	uint32_t recorded_code;
 	char recorded_key[TK_MAX_KEY];
@@ -89,7 +94,7 @@ static atom_widget *label(atom_widget *parent, const char *text, const char *sty
 	return w;
 }
 
-static atom_widget *button(atom_widget *parent, const char *text, atom_cb cb, struct app *app)
+static atom_widget *button(atom_widget *parent, const char *text, atom_cb cb, void *app)
 {
 	if (!parent)
 		return NULL;
@@ -177,6 +182,7 @@ static void render_shortcut(atom_widget *detail, const tk_row_t *r);
 static void macro_details(atom_widget *w, void *data);
 static void reload(atom_widget *w, void *data);
 static void show_view(struct app *app, enum view view);
+static void begin_capture(struct app *app, bool recording);
 static void start_recording(atom_widget *w, void *data);
 
 static bool same_binding(const tk_row_t *a, const tk_row_t *b)
@@ -279,6 +285,7 @@ static void macro_key_changed(atom_widget *w, void *data)
 static void close_editor(struct app *app)
 {
 	app->editing = false;
+	app->changing_chord = false;
 	app->pending_replace = false;
 	app->original_key[0] = '\0';
 	app->original_id[0] = '\0';
@@ -391,6 +398,7 @@ static void save_action_impl(struct app *app, bool allow_replace)
 	edit.text = atom_entry_text_get(app->draft_text);
 	edit.extra_triggers = app->draft_extra_triggers;
 	edit.nextra_triggers = app->ndraft_extra_triggers;
+	edit.undo = &app->undo;
 
 	char error[TK_MAX_FIELD];
 	bool needs_replace = false;
@@ -417,10 +425,114 @@ static void save_action_impl(struct app *app, bool allow_replace)
 	atom_focus(app->macros.list);
 }
 
+static void save_chord(struct app *app, bool allow_replace)
+{
+	char id[TAM_ACTIONS_MAX_ID + 1], chord_text[256], error[TK_MAX_FIELD];
+	snprintf(id, sizeof(id), "%s", app->original_id);
+	trim_copy(chord_text, sizeof(chord_text), atom_entry_text_get(app->draft_key));
+	bool needs_replace = false;
+	if (!tk_backend_set_chord(&app->actions, app->rows, app->nrows, id,
+	                          app->chord_index, chord_text, allow_replace,
+	                          &needs_replace, &app->undo, error, sizeof(error))) {
+		atom_label_text_set(app->draft_error, error);
+		app->pending_replace = needs_replace;
+		atom_visible_set(app->replace_btn, needs_replace);
+		return;
+	}
+	close_editor(app);
+	reload(NULL, app);
+	for (size_t i = 0; i < app->nfiltered_actions; i++) {
+		if (strcmp(app->filtered_actions[i].id, id) == 0) {
+			atom_list_selected_set(app->macros.list, i);
+			break;
+		}
+	}
+	atom_focus(app->macros.list);
+}
+
 static void replace_action(atom_widget *w, void *data)
 {
 	(void)w;
-	save_action_impl(data, true);
+	struct app *app = data;
+	if (app->changing_chord)
+		save_chord(app, true);
+	else
+		save_action_impl(app, true);
+}
+
+static void record_chord(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	app->full_chord = true;
+	begin_capture(app, true);
+}
+
+static void save_chord_button(atom_widget *w, void *data)
+{
+	(void)w;
+	save_chord(data, false);
+}
+
+/* Change trigger `index`, or add a chord when index is the trigger count. */
+static void open_chord_editor(struct app *app, const tk_action_t *action,
+                              size_t index)
+{
+	if (app->editing || app->view != MACROS)
+		return;
+	app->editing = app->changing_chord = true;
+	app->pending_replace = false;
+	app->chord_index = index;
+	snprintf(app->original_id, sizeof(app->original_id), "%s", action->id);
+	snprintf(app->draft_context, sizeof(app->draft_context), "%s", action->context);
+	const char *old = index < action->ntriggers ? action->triggers[index].spec : "";
+
+	atom_disabled_set(app->macros.search, true);
+	atom_disabled_set(app->macros.list, true);
+	app->preview = NULL;
+	atom_widget *detail = new_detail(&app->macros);
+	label(detail, "Change keys", "heading", false);
+	label(detail, action->title, NULL, true);
+	label(detail, "Chord (leave blank to remove it)", NULL, false);
+	app->draft_key = atom_entry_add(detail);
+	button(detail, "Record keys", record_chord, app);
+	app->key_status = label(detail, "", "muted", true);
+	app->draft_error = label(detail, "", "danger", true);
+	atom_widget *actions = atom_box_add(detail, ATOM_HORIZONTAL);
+	button(actions, "Save", save_chord_button, app);
+	app->replace_btn = button(actions, "Replace existing", replace_action, app);
+	atom_visible_set(app->replace_btn, false);
+	button(actions, "Cancel", cancel_editor, app);
+	atom_on(app->draft_key, ATOM_CHANGED, macro_key_changed, app);
+	if (atom_entry_text_set(app->draft_key, old) != 0)
+		atom_label_text_set(app->draft_error, "Unable to load the chord.");
+	macro_key_changed(app->draft_key, app);
+	atom_focus(app->draft_key);
+}
+
+static void change_keys(atom_widget *w, void *data)
+{
+	(void)w;
+	const struct chord_pick *pick = data;
+	const tk_action_t *a = selected_action(pick->app);
+	if (a)
+		open_chord_editor(pick->app, a, pick->index);
+}
+
+static void undo_save(struct app *app)
+{
+	char error[TK_MAX_FIELD];
+	bool done = tk_backend_undo_action(&app->actions, &app->undo,
+	                                   error, sizeof(error));
+	tk_undo_free(&app->undo);
+	reload(NULL, app);
+	atom_label_text_set(app->status, done ? "Undid the last save." : error);
+}
+
+static void undo_button(atom_widget *w, void *data)
+{
+	(void)w;
+	undo_save(data);
 }
 
 static void save_macro(atom_widget *w, void *data)
@@ -610,9 +722,10 @@ static void delete_confirmed(atom_widget *owner, bool accepted, void *data)
 		return;
 	char error[TK_MAX_FIELD];
 	if (app->actions.active) {
-		if (tk_backend_remove_action(&app->actions, app->delete_key, error, sizeof(error)))
+		if (tk_backend_remove_action(&app->actions, app->delete_key, error, sizeof(error))) {
+			tk_undo_free(&app->undo);
 			reload(NULL, app);
-		else
+		} else
 			atom_label_text_set(app->status, error);
 		return;
 	}
@@ -677,8 +790,19 @@ static void action_details(struct app *app)
 	label(detail, meta, "muted", true);
 
 	atom_widget *routes = card(detail, "Ways to reach this action");
-	for (size_t i = 0; i < a->ntriggers; i++)
+	size_t npicks = 0;
+	for (size_t i = 0; i < a->ntriggers; i++) {
 		label(routes, a->triggers[i].label, NULL, true);
+		if (a->triggers[i].kind == TAM_ACTION_TRIGGER_CHORD &&
+		    npicks < COUNT(app->picks)) {
+			app->picks[npicks] = (struct chord_pick){ app, i };
+			button(routes, "Change keys", change_keys, &app->picks[npicks++]);
+		}
+	}
+	if (!npicks) {
+		app->picks[0] = (struct chord_pick){ app, a->ntriggers };
+		button(routes, "Add keys", change_keys, &app->picks[0]);
+	}
 	label(routes, "Search by title or ID", "muted", true);
 
 	atom_widget *avail = card(detail, "Availability & Conflicts");
@@ -721,6 +845,8 @@ static void action_details(struct app *app)
 	}
 	if (a->from_user_file)
 		button(actions, "Delete", delete_macro, app);
+	if (app->undo.before)
+		button(actions, "Undo last save", undo_button, app);
 }
 
 static void macro_details(atom_widget *w, void *data)
@@ -1088,6 +1214,7 @@ static void stop_capture(struct app *app)
 	app->recorded_code = 0;
 	app->recording = false;
 	show_view(app, target);
+	app->full_chord = false;
 	atom_win_inhibit_shortcuts(app->win, false);
 }
 
@@ -1124,9 +1251,11 @@ static void begin_capture(struct app *app, bool recording)
 	atom_del(app->capture_content);
 	atom_widget *content = atom_box_add(app->views[CAPTURE], ATOM_VERTICAL);
 	app->capture_content = content;
-	label(content, recording ? "Record macro key" : "Try a shortcut", "heading", false);
+	label(content, app->full_chord ? "Record keys" :
+		recording ? "Record macro key" : "Try a shortcut", "heading", false);
 	app->capture_status = label(content, "", "accent", true);
-	app->capture_message = label(content, recording ?
+	app->capture_message = label(content, app->full_chord ?
+		"Press the whole chord. Escape can be assigned." : recording ?
 		"Meta + Alt is added automatically. Escape can be assigned." :
 		"Press a chord to see its assigned action.", NULL, true);
 	atom_widget *actions = atom_box_add(content, ATOM_HORIZONTAL);
@@ -1195,7 +1324,24 @@ static bool capture_key(struct app *app, bool active, uint32_t code, unsigned mo
 	}
 	if (!active || atom_key_is_modifier(code))
 		return true;
-	if (app->recording) {
+	if (app->full_chord) {
+		if (pressed && !app->recorded_code) {
+			char physical[32];
+			snprintf(physical, sizeof(physical), "code:%u", code + 8);
+			snprintf(app->recorded_key, sizeof(app->recorded_key), "%s%s%s%s%s",
+				modifiers & ATOM_MOD_META ? "Meta+" : "",
+				modifiers & ATOM_MOD_CTRL ? "Ctrl+" : "",
+				modifiers & ATOM_MOD_ALT ? "Alt+" : "",
+				modifiers & ATOM_MOD_SHIFT ? "Shift+" : "",
+				symbol && *symbol ? symbol : physical);
+			app->recorded_code = code;
+			atom_label_text_set(app->capture_message, "Release the recorded key.");
+		} else if (!pressed && app->recorded_code == code && code != 0) {
+			if (atom_entry_text_set(app->draft_key, app->recorded_key) != 0)
+				atom_label_text_set(app->draft_error, "Could not set the recorded keys.");
+			stop_capture(app);
+		}
+	} else if (app->recording) {
 		if (pressed && !app->recorded_code) {
 			char key[TK_MAX_KEY], error[TK_MAX_FIELD];
 			if (modifiers & ATOM_MOD_SHIFT)
@@ -1497,7 +1643,7 @@ static bool browse_keys(atom_widget *win, uint32_t code, unsigned modifiers,
 	struct app *app = data;
 	if (app->view == CAPTURE) {
 		char base[64];
-		const char *symbol = app->recording ? keysym :
+		const char *symbol = app->recording && !app->full_chord ? keysym :
 			atom_win_base_keysym_name(win, code, base, sizeof(base)) == 0 ? base : NULL;
 		return capture_key(app, atom_win_shortcuts_inhibit_active(win), code,
 			modifiers, symbol, pressed);
@@ -1509,6 +1655,11 @@ static bool browse_keys(atom_widget *win, uint32_t code, unsigned modifiers,
 		return false;
 	if (modifiers == ATOM_MOD_CTRL && code == ATOM_KEY_C) {
 		copy_selected(win, app);
+		return true;
+	}
+	if (modifiers == ATOM_MOD_CTRL && code == ATOM_KEY_Z &&
+	    app->view == MACROS && app->undo.before) {
+		undo_save(app);
 		return true;
 	}
 	if (!(modifiers & ~(unsigned)ATOM_MOD_SHIFT) && keysym && strcmp(keysym, "slash") == 0) {
@@ -1675,5 +1826,6 @@ done:
 	tk_macros_free(app.filtered_macros, app.nfiltered_macros);
 	tk_actions_list_free(app.filtered_actions, app.nfiltered_actions);
 	tk_actions_state_free(&app.actions);
+	tk_undo_free(&app.undo);
 	return result;
 }

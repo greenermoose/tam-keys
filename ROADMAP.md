@@ -4,8 +4,8 @@
 Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
 and an opt-in EFL (Elementary) interface.
 
-- **Current version:** `0.3.1` (branch `dev`)
-- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03 in progress with KB14 / `0.3.1`; PH04 planned).
+- **Current version:** `0.3.3` (branch `dev`)
+- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03 slices done with KB25 / `0.3.3`, awaiting Fred's trial; PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -72,7 +72,7 @@ Fred decided these on 2026-11-27:
 | **0.3.0** | Search and edit actions in one place (KB11) | Done (2026-12-24) |
 | **0.3.1** | Preview the composer live (KB14) | Done (2026-12-24) |
 | **0.3.2** | Browse application keys (KB24) | Done (2026-12-24) |
-| **0.3.3** | Change key bindings (KB25) | Planned |
+| **0.3.3** | Change key bindings (KB25) | Done (2026-12-24) |
 
 ### Phase PH04: Retire Quickshell Keybinding Explorer (1.0.0) — [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md)
 
@@ -82,8 +82,8 @@ Fred decided these on 2026-11-27:
 
 ## Next slice
 
-The keyboard slices are PH03, in [P03](plans/P03-app-keymaps-and-rebinding.md).
-Say "Do the next work slice for tam-keys" to continue.
+The keyboard slices in [P03](plans/P03-app-keymaps-and-rebinding.md) are all
+done. PH03 waits for Fred's trial.
 
 ## How a milestone is done
 

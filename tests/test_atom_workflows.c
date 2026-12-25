@@ -270,6 +270,36 @@ int main(int argc, char **argv)
 	reload(NULL, &app);
 	assert(app.actions.count == 1 && strcmp(app.actions.items[0].id, "external") == 0);
 
+	/* ---- KB25: change keys, refusals, capture and undo ---- */
+	write_fixture(actions_file,
+		"version 1\n"
+		"action tool\n"
+		"  context desktop\n"
+		"  # why\n"
+		"  chord Meta+t\n"
+		"  command /usr/bin/true\n"
+		"end\n");
+	reload(NULL, &app);
+	atom_list_selected_set(app.macros.list, 0);
+	macro_details(NULL, &app);
+	open_chord_editor(&app, selected_action(&app), 0);
+	assert(app.editing && strcmp(atom_entry_text_get(app.draft_key), "Meta+t") == 0);
+	record_chord(NULL, &app);
+	assert(capture_key(&app, true, ATOM_KEY_MINUS, ATOM_MOD_CTRL, "minus", true));
+	assert(capture_key(&app, true, ATOM_KEY_MINUS, 0, "minus", false));
+	assert(app.view == MACROS && !app.full_chord);
+	assert(strcmp(atom_entry_text_get(app.draft_key), "Ctrl+minus") == 0);
+	save_chord(&app, false);
+	assert(app.editing && strstr(atom_label_text_get(app.draft_error),
+		"Ctrl and Alt belong to applications"));
+	assert(atom_entry_text_set(app.draft_key, "Meta+y") == 0);
+	save_chord(&app, false);
+	assert(!app.editing && app.undo.before);
+	assert(strcmp(app.actions.items[0].triggers[0].spec, "Meta+y") == 0);
+	assert(browse_keys(app.win, ATOM_KEY_Z, ATOM_MOD_CTRL, "z", true, &app));
+	assert(!app.undo.before);
+	assert(strcmp(app.actions.items[0].triggers[0].spec, "Meta+t") == 0);
+
 	atom_shutdown();
 	free(app.rows);
 	free(app.filtered);
@@ -281,5 +311,6 @@ int main(int argc, char **argv)
 	tk_macros_free(app.filtered_macros, app.nfiltered_macros);
 	tk_actions_list_free(app.filtered_actions, app.nfiltered_actions);
 	tk_actions_state_free(&app.actions);
+	tk_undo_free(&app.undo);
 	puts("test_atom_workflows: all checks passed");
 }

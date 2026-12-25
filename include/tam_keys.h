@@ -99,7 +99,7 @@ typedef struct {
 
 typedef struct {
 	enum tam_action_trigger_kind kind;
-	char spec[128];
+	char spec[256];
 	char label[160];
 	bool replace;
 } tk_action_trigger_t;
@@ -115,10 +115,12 @@ typedef struct {
 	uint32_t line;
 	tk_action_trigger_t *triggers;
 	size_t ntriggers;
-	char primary_trigger[160];
+	char primary_trigger[256];
 	char all_triggers[512];
 	char *text;
 	char command_display[TK_MAX_FIELD];
+	char **argv; /* command payload, owned */
+	size_t argc;
 	char forward_key[TK_MAX_KEY];
 	char conflict[TK_MAX_FIELD];
 	char unavailable_reason[TK_MAX_FIELD];
@@ -136,6 +138,12 @@ typedef struct {
 	char load_error[TK_MAX_FIELD];
 } tk_actions_state_t;
 
+/* The actions file around one save, so it can be put back byte for byte. */
+typedef struct {
+	char *before, *after;
+	size_t before_len, after_len;
+} tk_undo_t;
+
 typedef struct {
 	char id[TAM_ACTIONS_MAX_ID + 1];
 	char title[TAM_ACTIONS_MAX_TITLE + 1];
@@ -147,6 +155,11 @@ typedef struct {
 	const char *text;
 	const tk_action_trigger_t *extra_triggers;
 	size_t nextra_triggers;
+	/* When set, extra_triggers is the whole trigger list in file order and
+	 * `chord` goes at chord_index (equal to nextra_triggers to add one). */
+	bool ordered;
+	size_t chord_index;
+	tk_undo_t *undo; /* filled on success when not NULL */
 } tk_action_edit_t;
 
 /* ---- Pure model functions (src/model.c) ---- */
@@ -247,6 +260,7 @@ void tk_action_build_unavailable(tk_action_t *action,
                                  const char *pane_sha256);
 void tk_actions_list_free(tk_action_t *actions, size_t count);
 void tk_actions_state_free(tk_actions_state_t *state);
+void tk_undo_free(tk_undo_t *undo);
 size_t tk_filter_actions(const tk_action_t *actions, size_t count,
                          const char *query, tk_action_t **out_filtered);
 void tk_enrich_rows_with_actions(tk_row_t *rows, size_t nrows,
@@ -365,6 +379,20 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
                             const tk_action_edit_t *edit,
                             bool allow_replace,
                             bool *out_needs_replace,
+                            char *err_buf, size_t err_len);
+
+/* Change one chord of an action and nothing else: trigger `index`, or a new
+ * chord when index equals the trigger count. An empty chord removes it. */
+bool tk_backend_set_chord(const tk_actions_state_t *state,
+                          const tk_row_t *rows, size_t nrows,
+                          const char *id, size_t index, const char *chord,
+                          bool allow_replace, bool *out_needs_replace,
+                          tk_undo_t *undo, char *err_buf, size_t err_len);
+
+/* Put the file back as it was before the save that filled `undo`, only if it
+ * has not changed since. */
+bool tk_backend_undo_action(const tk_actions_state_t *state,
+                            const tk_undo_t *undo,
                             char *err_buf, size_t err_len);
 
 /* Remove one action entry from the user actions file with stale-file check,

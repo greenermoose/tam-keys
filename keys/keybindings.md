@@ -23,6 +23,8 @@
   copies the selected key.
 - `Ctrl + N` opens the **Add Text Macro** editor when on the Text Macros
   tab.
+- `Ctrl + Z` undoes the last save of the actions file, when the file has
+  not changed since and no search field has focus.
 - `Up`, `Down`, `PageUp`, `PageDown`, `Home`, and `End` navigate the
   shortcut or macro list (and scroll the detail inspector or availability
   table when focused).

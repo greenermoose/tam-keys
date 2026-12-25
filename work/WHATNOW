@@ -3,9 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W20
+Updated: 2026-12-24, with W21
 
 STATE
+
+  0.3.3 on dev (W21, KB25): "Change keys" on an action's details, with
+  named refusals and Undo (Ctrl+Z). Build with libtam 0.39.1 or comments
+  inside an edited action are lost. Not installed.
 
   0.3.2 on dev (W20, KB24): an Applications tab (Ctrl+3) lists the keys
   programs report with --binds (arch/ipc-and-capture.md). tam-edit
@@ -70,13 +74,14 @@ STATE
 
 NEXT
 
-  1. KB25 (0.3.3), change key bindings: plans/P03.
+  1. No numbered slice is left in plans/P03.
   2. Later, outside the numbered slices: the keyboard diagram and chord
      composer view in the phase 2 plan. They need new version numbers.
 
 WAITING FOR FRED
 
-  KT4, using sequences one-handed, once builds are installed.
+  KT3, importing macros, which makes the actions file that Change keys
+  needs. KT4, using sequences one-handed. Both once builds are installed.
 
 WATCH OUT
 

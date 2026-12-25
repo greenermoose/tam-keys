@@ -1,0 +1,38 @@
+W21 CHANGE KEY BINDINGS (KB25, 0.3.3)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Plan: do the next work slice for tam-keys"
+  Fred: "Start the plan"
+
+DONE
+
+  - Each chord in an action's details has "Change keys" ("Add keys" when
+    there is none). It records the whole chord or takes it typed.
+  - New chords are refused with the rule named: three keys, Meta and
+    Ctrl/Alt ownership, console and terminal keys.
+  - "Undo last save" and Ctrl+Z restore the file byte for byte, only if
+    it has not changed since.
+  - Actions written with `bind` lines are refused; edit the file.
+  - Fixed on the way: a save dropped command and forward payloads,
+    enabled a disabled action, and lost `replace` on an override.
+  - libtam 0.39.1 keeps comments inside the edited action (libtam W74).
+  - make test and make sanitize pass, built against tam-atom as
+    committed and libtam 0.39.1.
+
+FAILED
+
+  Nothing.
+
+NOT TRIED
+
+  - The screen on a live desktop or in a rendered image. Nothing was
+    installed. bosgame has no actions file yet.
+
+HANDOFF
+
+  PH03's numbered slices are done. KT3 (import macros) shows this UI.

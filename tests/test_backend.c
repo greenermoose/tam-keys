@@ -93,6 +93,154 @@ static void test_copy_clipboard_returns_promptly(void) {
 	rmdir(dir);
 }
 
+static const tk_action_t *find_action(const tk_actions_state_t *st,
+                                     const char *id) {
+	for (size_t i = 0; i < st->count; i++) {
+		if (strcmp(st->items[i].id, id) == 0)
+			return &st->items[i];
+	}
+	abort();
+}
+
+/* KB25: change chords, keep everything else, and undo. */
+static void test_chord_changes(void) {
+	char dir[] = "/tmp/tam-keys-test-chords-XXXXXX";
+	assert(mkdtemp(dir));
+	char path[256], sys[256], drop[300];
+	snprintf(path, sizeof(path), "%s/actions", dir);
+	snprintf(sys, sizeof(sys), "%s/sys", dir);
+	snprintf(drop, sizeof(drop), "%s/10-desktop.actions", sys);
+	assert(mkdir(sys, 0700) == 0);
+	const char *lower =
+		"version 1\n"
+		"action files\n"
+		"  context desktop\n"
+		"  chord Meta+f\n"
+		"  command /usr/bin/true\n"
+		"end\n";
+	assert(tam_fs_write_atomic(drop, lower, strlen(lower), 0, 0644) >= 0);
+	const char *initial =
+		"version 1\n"
+		"# top comment\n"
+		"action tool\n"
+		"  title Tool\n"
+		"  context desktop\n"
+		"  # why this key\n"
+		"  chord Meta+t\n"
+		"  command /usr/bin/true \"two words\"\n"
+		"  disabled\n"
+		"end\n"
+		"\n"
+		"action sig\n"
+		"  context editor\n"
+		"  sequence m s\n"
+		"  chord Meta+Alt+m\n"
+		"  text Hi\n"
+		"end\n"
+		"\n"
+		"bind tam-clif.messages k line-up\n";
+	assert(tam_fs_write_atomic(path, initial, strlen(initial), 0, 0644) >= 0);
+	setenv("TAMLINUX_ACTIONS_FILE", path, 1);
+	setenv("TAMLINUX_ACTIONS_SYS_DIR", sys, 1);
+	setenv("TAMLINUX_ACTIONS_LOCAL_DIR", "", 1);
+	setenv("TAMLINUX_MACRO_SKIP_RELOAD", "1", 1);
+
+	tk_actions_state_t st = {0};
+	tk_undo_t undo = {0};
+	char err[TK_MAX_FIELD];
+	bool needs = false;
+	assert(tk_backend_load_actions(NULL, 0, &st));
+	assert(!st.load_error[0] && st.count == 4);
+
+#define SET(id, n, chord, replace) tk_backend_set_chord(&st, NULL, 0, id, n, \
+	chord, replace, &needs, &undo, err, sizeof(err))
+
+	/* Every refusal names its rule and writes nothing. */
+	static const struct { const char *id, *chord, *rule; size_t n; } no[] = {
+		{ "tool", "Meta+Ctrl+Shift+t", "Three-key limit", 0 },
+		{ "tool", "Ctrl+t", "Ctrl and Alt belong to applications", 0 },
+		{ "tool", "Meta+Alt+F2", NULL, 0 },
+		{ "sig", "Meta+m", "Meta belongs to the desktop", 1 },
+		{ "sig", "Alt+Left", "Linux console", 1 },
+		{ "sig", "Alt+[", "escape code", 1 },
+		{ "sig", "Ctrl+i", "Backspace, Tab", 1 },
+		{ "sig", "m", "need their modifiers", 1 },
+	};
+	for (size_t i = 0; i < sizeof(no) / sizeof(no[0]); i++) {
+		if (!no[i].rule)
+			continue;
+		assert(!SET(no[i].id, no[i].n, no[i].chord, false));
+		assert(strstr(err, no[i].rule));
+	}
+	assert(!SET("tam-clif.messages.line-up", 0, "j", false));
+	assert(strstr(err, "`bind`"));
+	char *disk = tam_fs_read(path, 65536, NULL);
+	assert(disk && strcmp(disk, initial) == 0);
+	free(disk);
+
+	/* A command keeps its arguments, disabled flag and comment. */
+	if (!SET("tool", 0, "Meta+y", false))
+		fprintf(stderr, "%s\n", err);
+	assert(!err[0]);
+	disk = tam_fs_read(path, 65536, NULL);
+	assert(strstr(disk, "  # why this key\n  chord Meta+y\n"));
+	assert(strstr(disk, "  command /usr/bin/true \"two words\"\n  disabled\n"));
+	assert(strstr(disk, "# top comment\n"));
+	assert(strstr(disk, "bind tam-clif.messages k line-up\n"));
+	free(disk);
+
+	/* Undo restores the bytes; a second undo refuses. */
+	assert(tk_backend_load_actions(NULL, 0, &st));
+	assert(tk_backend_undo_action(&st, &undo, err, sizeof(err)));
+	disk = tam_fs_read(path, 65536, NULL);
+	assert(disk && strcmp(disk, initial) == 0);
+	free(disk);
+	assert(!tk_backend_undo_action(&st, &undo, err, sizeof(err)));
+	assert(strstr(err, "changed since"));
+
+	/* A stale state refuses. */
+	assert(tk_backend_load_actions(NULL, 0, &st));
+	assert(SET("tool", 0, "Meta+y", false));
+	assert(!SET("tool", 0, "Meta+u", false));
+	assert(strstr(err, "changed in another window"));
+
+	/* Taking a command's chord keeps the command; order stays. */
+	assert(tk_backend_load_actions(NULL, 0, &st));
+	assert(!SET("files", 0, "Meta+y", false));
+	assert(needs && strstr(err, "files") && strstr(err, "tool"));
+	assert(SET("files", 0, "Meta+y", true));
+	assert(tk_backend_load_actions(NULL, 0, &st));
+	assert(!st.load_error[0]);
+	const tk_action_t *tool = find_action(&st, "tool");
+	assert(tool->ntriggers == 0 && tool->argc == 2 && tool->disabled);
+
+	/* An override of a lower layer can be changed twice. */
+	assert(SET("files", 0, "Meta+e", false));
+	assert(tk_backend_load_actions(NULL, 0, &st));
+	assert(!st.load_error[0]);
+	disk = tam_fs_read(path, 65536, NULL);
+	assert(strstr(disk, "action files replace\n"));
+	free(disk);
+
+	/* The other triggers keep their order. */
+	assert(SET("sig", 1, "Meta+Alt+n", false));
+	disk = tam_fs_read(path, 65536, NULL);
+	assert(strstr(disk, "  sequence m s\n  chord Meta+Alt+n\n"));
+	free(disk);
+#undef SET
+
+	tk_undo_free(&undo);
+	tk_actions_state_free(&st);
+	unsetenv("TAMLINUX_ACTIONS_FILE");
+	unsetenv("TAMLINUX_ACTIONS_SYS_DIR");
+	unsetenv("TAMLINUX_ACTIONS_LOCAL_DIR");
+	unsetenv("TAMLINUX_MACRO_SKIP_RELOAD");
+	unlink(path);
+	unlink(drop);
+	rmdir(sys);
+	rmdir(dir);
+}
+
 static void test_actions_backend(void) {
 	char dir[] = "/tmp/tam-keys-test-actions-XXXXXX";
 	assert(mkdtemp(dir));
@@ -225,6 +373,7 @@ int main(void) {
 	test_fixture_load();
 	test_copy_clipboard_returns_promptly();
 	test_actions_backend();
+	test_chord_changes();
 	printf("test_backend: all checks passed\n");
 	return 0;
 }

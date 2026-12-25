@@ -671,6 +671,13 @@ bool tk_backend_load_actions(const tk_row_t *rows, size_t nrows,
 			dst->text = strdup(e->text ? e->text : "");
 			break;
 		case TAM_ACTION_COMMAND:
+			dst->argv = calloc(e->argc ? e->argc : 1, sizeof(*dst->argv));
+			for (size_t a = 0; dst->argv && a < e->argc; a++) {
+				dst->argv[a] = strdup(e->argv[a]);
+				if (!dst->argv[a])
+					break;
+				dst->argc++;
+			}
 			format_command_display(e->argv, e->argc,
 			                       dst->command_display,
 			                       sizeof(dst->command_display));
@@ -865,6 +872,109 @@ static int validate_candidate_user_buf(const char *user_path,
 	return rc;
 }
 
+/* What the user file itself says about `id`: an `action` block, whether that
+ * block overrides a lower layer, and any `bind` lines that build it. */
+struct user_def {
+	bool block, replace, bind;
+};
+
+static struct user_def scan_user_def(const char *src, size_t len,
+                                     const char *id) {
+	struct user_def def = {0};
+	char marker[65] = "";
+	const char *p = src, *end = src + len;
+
+	while (p < end) {
+		const char *nl = memchr(p, '\n', (size_t)(end - p));
+		size_t n = (size_t)((nl ? nl : end) - p);
+		if (n && p[n - 1] == '\r')
+			n--;
+		const char *line = p;
+		p = nl ? nl + 1 : end;
+
+		if (marker[0]) {
+			if (n == strlen(marker) && memcmp(line, marker, n) == 0)
+				marker[0] = '\0';
+			continue;
+		}
+
+		char buf[512], *save = NULL, *word[4] = {0};
+		size_t m = n < sizeof(buf) - 1 ? n : sizeof(buf) - 1;
+		memcpy(buf, line, m);
+		buf[m] = '\0';
+		size_t nw = 0;
+		for (char *w = strtok_r(buf, " \t", &save); w && nw < 4;
+		     w = strtok_r(NULL, " \t", &save))
+			word[nw++] = w;
+		if (!nw || word[0][0] == '#')
+			continue;
+
+		if ((strcmp(word[0], "text") == 0 ||
+		     strcmp(word[0], "template") == 0) &&
+		    word[1] && strncmp(word[1], "<<", 2) == 0 && word[1][2]) {
+			snprintf(marker, sizeof(marker), "%s", word[1] + 2);
+		} else if (strcmp(word[0], "action") == 0 && word[1] &&
+		           strcmp(word[1], id) == 0) {
+			def.block = true;
+			def.replace = word[2] && strcmp(word[2], "replace") == 0;
+		} else if (strcmp(word[0], "bind") == 0 && word[3]) {
+			size_t clen = strlen(word[1]);
+			if (strncmp(id, word[1], clen) == 0 && id[clen] == '.' &&
+			    strcmp(id + clen + 1, word[3]) == 0)
+				def.bind = true;
+		}
+	}
+	return def;
+}
+
+static bool refuse_bind(const char *src, size_t len, const char *id,
+                        char *err_buf, size_t err_len) {
+	if (!scan_user_def(src, len, id).bind)
+		return false;
+	snprintf(err_buf, err_len,
+	         "'%s' is written with `bind` lines. Edit the actions file to change it.",
+	         id);
+	return true;
+}
+
+/* The rules for a newly chosen chord. libtam enforces some of these too, but
+ * only warns about the key count and does not name the rule. */
+static bool chord_allowed(const char *context, enum tam_action_kind kind,
+                          const struct tam_action_key *k,
+                          char *err_buf, size_t err_len) {
+	const char *rule = NULL;
+	bool desktop = strcmp(context, "desktop") == 0;
+	bool meta = k->mods & TAM_ACTION_MOD_META;
+	bool ctrl = k->mods & TAM_ACTION_MOD_CTRL;
+	bool alt = k->mods & TAM_ACTION_MOD_ALT;
+	bool macro = strcmp(context, "editor") == 0 && alt &&
+		(kind == TAM_ACTION_TEXT || kind == TAM_ACTION_TEMPLATE);
+	unsigned nmods = 0;
+	for (uint32_t m = k->mods; m; m >>= 1)
+		nmods += m & 1u;
+	tam_keysym_t s = k->keycode ? TAM_KEYSYM_NO_SYMBOL : k->keysym;
+	bool fkey = s >= TAM_KEYSYM_F1 && s <= TAM_KEYSYM_F12;
+
+	if (nmods > 2)
+		rule = "Three-key limit: use at most two modifiers and one key.";
+	else if (meta && !desktop && !macro)
+		rule = "Meta belongs to the desktop. Only Meta+Alt text macros use it elsewhere.";
+	else if (desktop && !meta && (ctrl || alt))
+		rule = "Ctrl and Alt belong to applications. A desktop chord with them needs Meta.";
+	else if (k->mods == TAM_ACTION_MOD_ALT &&
+	         (s == TAM_KEYSYM_Left || s == TAM_KEYSYM_Right || fkey))
+		rule = "The Linux console switches terminals with Alt+Left, Alt+Right and Alt+F1 to Alt+F12.";
+	else if (k->mods == TAM_ACTION_MOD_ALT && (s == '[' || s == ']'))
+		rule = "Terminals read Alt+[ and Alt+] as the start of an escape code.";
+	else if (!desktop && k->mods == TAM_ACTION_MOD_CTRL &&
+	         (s == 'h' || s == 'i' || s == 'j' || s == 'm' || s == '['))
+		rule = "Terminals send Ctrl+H, I, J, M and [ as Backspace, Tab, Enter and Escape.";
+
+	if (rule)
+		snprintf(err_buf, err_len, "%s", rule);
+	return rule == NULL;
+}
+
 static bool rewrite_user_action_without_chord(const char *src, size_t src_len,
                                               const tk_action_t *other,
                                               const struct tam_action_key *drop_chord,
@@ -893,7 +1003,7 @@ static bool rewrite_user_action_without_chord(const char *src, size_t src_len,
 
 	struct tam_action_write_spec spec = {
 		.id = other->id,
-		.replace = false,
+		.replace = scan_user_def(src, src_len, other->id).replace,
 		.title = other->title[0] ? other->title : NULL,
 		.context = other->context,
 		.triggers = kept,
@@ -901,6 +1011,8 @@ static bool rewrite_user_action_without_chord(const char *src, size_t src_len,
 		.kind = other->kind,
 		.text = other->text,
 		.text_len = other->text ? strlen(other->text) : 0,
+		.argv = (const char *const *)other->argv,
+		.argc = other->argc,
 		.forward = other->forward_key[0] ? other->forward_key : NULL,
 		.disabled = other->disabled,
 	};
@@ -973,6 +1085,29 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 		has_chord = (chord_spec[0] != '\0');
 	}
 
+	const tk_action_t *self = NULL;
+	for (size_t i = 0; i < state->count; i++) {
+		if (strcmp(state->items[i].id, edit->id) == 0)
+			self = &state->items[i];
+	}
+	if (refuse_bind(cur_raw, cur_len, edit->id, err_buf, err_len)) {
+		free(cur_raw);
+		return false;
+	}
+	if (has_chord) {
+		bool kept = false;
+		for (size_t t = 0; self && t < self->ntriggers; t++) {
+			if (self->triggers[t].kind == TAM_ACTION_TRIGGER_CHORD &&
+			    strcmp(self->triggers[t].spec, chord_spec) == 0)
+				kept = true;
+		}
+		if (!kept && !chord_allowed(context, edit->kind, &edit_chord,
+		                            err_buf, err_len)) {
+			free(cur_raw);
+			return false;
+		}
+	}
+
 	/* 3. Conflict check against other actions & live compositor bindings */
 	bool chord_needs_layer_replace = false;
 	const tk_action_t *user_conflict_owner = NULL;
@@ -1001,6 +1136,11 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 						         other->id, other->title,
 						         other->file[0] ? other->file : "actions",
 						         other->line);
+						free(cur_raw);
+						return false;
+					}
+					if (refuse_bind(cur_raw, cur_len, other->id,
+					                err_buf, err_len)) {
 						free(cur_raw);
 						return false;
 					}
@@ -1053,7 +1193,7 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 		work_len = next_len;
 	}
 
-	size_t max_trigs = 3 + edit->nextra_triggers;
+	size_t max_trigs = 4 + edit->nextra_triggers;
 	struct tam_action_write_trigger *wtrigs = calloc(max_trigs, sizeof(*wtrigs));
 	if (!wtrigs) {
 		free(work_buf);
@@ -1061,7 +1201,7 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 		return false;
 	}
 	size_t ntrigs = 0;
-	if (has_chord) {
+	if (has_chord && !edit->ordered) {
 		wtrigs[ntrigs].kind = TAM_ACTION_TRIGGER_CHORD;
 		wtrigs[ntrigs].spec = chord_spec;
 		wtrigs[ntrigs].replace = chord_needs_layer_replace;
@@ -1079,7 +1219,18 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 		wtrigs[ntrigs].replace = false;
 		ntrigs++;
 	}
-	for (size_t i = 0; i < edit->nextra_triggers; i++) {
+	for (size_t i = 0; i <= edit->nextra_triggers; i++) {
+		if (edit->ordered && i == edit->chord_index) {
+			if (has_chord) {
+				wtrigs[ntrigs].kind = TAM_ACTION_TRIGGER_CHORD;
+				wtrigs[ntrigs].spec = chord_spec;
+				wtrigs[ntrigs].replace = chord_needs_layer_replace;
+				ntrigs++;
+			}
+			continue;
+		}
+		if (i == edit->nextra_triggers)
+			break;
 		wtrigs[ntrigs].kind = edit->extra_triggers[i].kind;
 		wtrigs[ntrigs].spec = edit->extra_triggers[i].spec;
 		wtrigs[ntrigs].replace = edit->extra_triggers[i].replace;
@@ -1087,13 +1238,9 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 	}
 
 	/* Check whether editing an entry from a lower layer requires `action <id> replace` */
-	bool entry_replace = false;
-	for (size_t i = 0; i < state->count; i++) {
-		if (strcmp(state->items[i].id, edit->id) == 0 && !state->items[i].from_user_file) {
-			entry_replace = true;
-			break;
-		}
-	}
+	struct user_def def = scan_user_def(work_buf, work_len, edit->id);
+	bool entry_replace = def.block ? def.replace
+		: self && !self->from_user_file;
 
 	struct tam_action_write_spec spec = {
 		.id = edit->id,
@@ -1105,7 +1252,11 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 		.kind = edit->kind,
 		.text = edit->text,
 		.text_len = edit->text ? strlen(edit->text) : 0,
-		.disabled = false,
+		/* Payloads the editor does not show come from the loaded action. */
+		.argv = self ? (const char *const *)self->argv : NULL,
+		.argc = self ? self->argc : 0,
+		.forward = self && self->forward_key[0] ? self->forward_key : NULL,
+		.disabled = self && self->disabled,
 	};
 
 	char *cand_buf = NULL;
@@ -1138,7 +1289,95 @@ bool tk_backend_save_action(const tk_actions_state_t *state,
 		free(cand_buf);
 		return false;
 	}
+	if (edit->undo) {
+		tk_undo_free(edit->undo);
+		edit->undo->before = malloc(state->expected_user_len + 1);
+		if (edit->undo->before) {
+			memcpy(edit->undo->before, state->expected_user_raw,
+			       state->expected_user_len);
+			edit->undo->before_len = state->expected_user_len;
+			edit->undo->after = cand_buf;
+			edit->undo->after_len = cand_len;
+			cand_buf = NULL;
+		}
+	}
 	free(cand_buf);
+	reload_tam_pane_if_needed();
+	return true;
+}
+
+bool tk_backend_set_chord(const tk_actions_state_t *state,
+                          const tk_row_t *rows, size_t nrows,
+                          const char *id, size_t index, const char *chord,
+                          bool allow_replace, bool *out_needs_replace,
+                          tk_undo_t *undo, char *err_buf, size_t err_len) {
+	const tk_action_t *a = NULL;
+	for (size_t i = 0; state && id && i < state->count; i++) {
+		if (strcmp(state->items[i].id, id) == 0)
+			a = &state->items[i];
+	}
+	if (out_needs_replace)
+		*out_needs_replace = false;
+	if (!a || !chord || index > a->ntriggers ||
+	    (index < a->ntriggers &&
+	     a->triggers[index].kind != TAM_ACTION_TRIGGER_CHORD)) {
+		snprintf(err_buf, err_len, "That key binding is gone. Reload and try again.");
+		return false;
+	}
+
+	tk_action_edit_t edit = {
+		.kind = a->kind,
+		.text = a->text,
+		.extra_triggers = a->triggers,
+		.nextra_triggers = a->ntriggers,
+		.ordered = true,
+		.chord_index = index,
+		.undo = undo,
+	};
+	snprintf(edit.id, sizeof(edit.id), "%s", a->id);
+	/* A title equal to the ID is libtam's default, not a line in the file. */
+	if (strcmp(a->title, a->id) != 0)
+		snprintf(edit.title, sizeof(edit.title), "%s", a->title);
+	snprintf(edit.context, sizeof(edit.context), "%s", a->context);
+	snprintf(edit.chord, sizeof(edit.chord), "%s", chord);
+	/* A bare key in the editor means Meta+Alt+key only in the macro form. */
+	if (chord[0] && !strchr(chord, '+')) {
+		struct tam_action_key k;
+		if (tam_actions_parse_key(chord, &k) == 0 &&
+		    strcmp(a->context, "editor") == 0) {
+			snprintf(err_buf, err_len,
+			         "Editor chords need their modifiers, for example Meta+Alt+%s.",
+			         chord);
+			return false;
+		}
+	}
+	return tk_backend_save_action(state, rows, nrows, &edit, allow_replace,
+	                              out_needs_replace, err_buf, err_len);
+}
+
+bool tk_backend_undo_action(const tk_actions_state_t *state,
+                            const tk_undo_t *undo,
+                            char *err_buf, size_t err_len) {
+	if (!state || !state->active || !undo || !undo->before) {
+		snprintf(err_buf, err_len, "There is nothing to undo.");
+		return false;
+	}
+	size_t len = 0;
+	char *cur = tam_fs_read(state->user_path, TAM_ACTIONS_MAX_FILE_SIZE + 1, &len);
+	bool same = cur && len == undo->after_len &&
+		memcmp(cur, undo->after, len) == 0;
+	free(cur);
+	if (!same) {
+		snprintf(err_buf, err_len,
+		         "The actions file changed since that save, so undo would lose the change.");
+		return false;
+	}
+	if (tam_fs_write_atomic(state->user_path, undo->before, undo->before_len,
+	                        TAM_FS_KEEP_MODE, 0644) < 0) {
+		snprintf(err_buf, err_len, "Could not write %s: %s",
+		         state->user_path, strerror(errno));
+		return false;
+	}
 	reload_tam_pane_if_needed();
 	return true;
 }
