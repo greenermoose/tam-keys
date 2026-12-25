@@ -71,7 +71,7 @@ Fred decided these on 2026-11-27:
 | --- | --- | --- |
 | **0.3.0** | Search and edit actions in one place (KB11) | Done (2026-12-24) |
 | **0.3.1** | Preview the composer live (KB14) | Done (2026-12-24) |
-| **0.3.2** | Browse application keys (KB24) | Planned |
+| **0.3.2** | Browse application keys (KB24) | Done (2026-12-24) |
 | **0.3.3** | Change key bindings (KB25) | Planned |
 
 ### Phase PH04: Retire Quickshell Keybinding Explorer (1.0.0) — [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md)

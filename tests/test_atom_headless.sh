@@ -110,11 +110,12 @@ for scale in 1.00 1.25; do
 	"$pane" msg monitors | grep -F "scale=$scale	" >/dev/null ||
 		fail "headless output was not configured at scale $scale"
 	check_section shortcuts
+	check_section applications
 	check_section macros TAMLINUX_MACROS_FILE="$tmp/macros.json"
 	check_section actions TAMLINUX_ACTIONS_FILE="$tmp/actions" TAMLINUX_ACTIONS_SYS_DIR="" TAMLINUX_ACTIONS_LOCAL_DIR=""
 	check_section shortcuts TAM_KEYS_BINDS_FILE="$tmp/empty-binds"
 	check_section macros TAMLINUX_MACROS_FILE="$tmp/empty-macros.json"
 	cmp "$tmp/macros.json" "$tmp/expected.json"
-	printf 'test_atom_headless: both sections mapped and auto-closed at %s\n' "$scale"
+	printf 'test_atom_headless: all sections mapped and auto-closed at %s\n' "$scale"
 	stop_pane
 done

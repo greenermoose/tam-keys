@@ -284,6 +284,47 @@ bool tk_composer_feed(tk_composer_stream_t *stream, tk_composer_t *composer,
                       const char *bytes, size_t n);
 void tk_composer_clear(tk_composer_t *composer);
 
+/* ---- Application keys (KB24, src/apps.c) ---- */
+
+#define TK_APP_COUNT 6u
+#define TK_APP_MAX_BINDS 1024u
+#define TK_APP_MAX_OUTPUT (64u * 1024u)
+
+/* One line of a program's `--binds`: context, key, action, title. */
+typedef struct {
+	char context[48];
+	char key[64];
+	char action[128];
+	char title[160];
+} tk_app_bind_t;
+
+typedef struct {
+	const char *name;
+	const char *guide; /* written explanation, or NULL */
+	tk_app_bind_t *binds; /* grouped by context, else in the program's order */
+	size_t count;
+	char problem[256]; /* why there are no binds; empty when there are */
+} tk_app_t;
+
+/* One list row: a program and context heading, or one binding. */
+typedef struct {
+	size_t app;
+	size_t bind; /* for a heading, the group's first; unused if count is 0 */
+	bool heading;
+} tk_app_row_t;
+
+/* Read `--binds` output into app. All or nothing: one bad line sets
+ * app->problem and keeps no binds. */
+bool tk_app_parse(tk_app_t *app, const char *text, size_t len);
+
+/* Ask each program on the fixed list for its keys. */
+void tk_apps_load(tk_app_t apps[TK_APP_COUNT]);
+void tk_apps_free(tk_app_t apps[TK_APP_COUNT]);
+
+/* Rows matching query, grouped by program and context. Caller frees. */
+size_t tk_apps_filter(const tk_app_t apps[TK_APP_COUNT], const char *query,
+                      tk_app_row_t **out_rows);
+
 /* ---- Live compositor & system backend (src/backend.c) ---- */
 
 /* Connect to tam-pane and subscribe to composer events only. Returns a

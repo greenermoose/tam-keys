@@ -12,11 +12,15 @@
 - `Ctrl + 1` switches to the **Shortcuts** tab and focuses the search bar.
 - `Ctrl + 2` switches to the **Text Macros** tab and focuses the macro
   search bar.
+- `Ctrl + 3` switches to the **Applications** tab, which lists the keys
+  each program reports with `--binds`.
 - `Ctrl + F` or `/` focuses the active section's search field.
 - `Ctrl + U` reloads live bindings from the compositor and refreshes
-  `macros.json` and `keybindings-metadata.json`.
+  `macros.json` and `keybindings-metadata.json`. Once the Applications
+  tab has been shown, it also asks the programs again.
 - `Ctrl + C` copies the selected shortcut's command or the selected text
-  macro's expansion text to the clipboard.
+  macro's expansion text to the clipboard. On the Applications tab it
+  copies the selected key.
 - `Ctrl + N` opens the **Add Text Macro** editor when on the Text Macros
   tab.
 - `Up`, `Down`, `PageUp`, `PageDown`, `Home`, and `End` navigate the

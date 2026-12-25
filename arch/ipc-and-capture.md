@@ -65,3 +65,22 @@ In Capture Mode (**Try a shortcut** or Macro **Record key**):
 5. Calling `tk_inhibit_set(inh, false)` (or closing the window) calls
    `zwp_keyboard_shortcuts_inhibitor_v1_destroy(inhibitor)` and flushes the
    Wayland display so compositor shortcuts resume immediately.
+
+## Application keys (`--binds`)
+
+A program that can say what its keys do answers `name --binds` with one
+line per key in effect, after the user's changes, and exits 0:
+
+    context<TAB>key<TAB>action<TAB>title
+
+Each field is non-empty UTF-8 without control characters. A key appears
+once in a context. A program without the option exits 2.
+
+The Applications tab asks a fixed list (`src/apps.c`): tam-clam,
+tam-clif, tam-edit, tam-file, tam-last and tam-view. Each runs from
+`PATH` with no shell and no input, for at most one second and 64 KiB.
+One unreadable line rejects the whole answer, so a partial list never
+passes for a complete one. Programs are asked when the tab is first
+shown and again on reload, not at startup. The answer is only shown.
+
+`tam-edit` 1.3.5 and `tam-file` 0.2.5 are the first to answer.

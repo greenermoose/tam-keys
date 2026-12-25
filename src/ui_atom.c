@@ -14,7 +14,7 @@
 #include <string.h>
 #include <unistd.h>
 
-enum view { SHORTCUTS, MACROS, AVAILABILITY, CAPTURE };
+enum view { SHORTCUTS, MACROS, AVAILABILITY, CAPTURE, APPS };
 
 struct browser {
 	atom_widget *search;
@@ -26,11 +26,15 @@ struct browser {
 
 struct app {
 	atom_widget *win;
-	atom_widget *views[4];
-	atom_widget *tabs[2];
+	atom_widget *views[5];
+	atom_widget *tabs[3];
 	atom_widget *status;
 	enum view view;
-	struct browser shortcuts, macros;
+	struct browser shortcuts, macros, apps;
+	tk_app_t app_keys[TK_APP_COUNT];
+	tk_app_row_t *app_rows;
+	size_t napp_rows;
+	bool apps_loaded;
 	atom_widget *mods, *groups, *sort, *reset;
 	atom_widget *availability_scroll, *availability_content;
 	atom_widget *preview;
@@ -129,12 +133,22 @@ static const tk_action_t *selected_action(const struct app *app)
 		? &app->filtered_actions[i] : NULL;
 }
 
+static const tk_app_row_t *selected_app_row(const struct app *app)
+{
+	size_t i = atom_list_selected_get(app->apps.list);
+	return i < app->napp_rows ? &app->app_rows[i] : NULL;
+}
+
 static void copy_selected(atom_widget *w, void *data)
 {
 	struct app *app = data;
 	const tk_row_t *r = selected_shortcut(app);
 	const char *text = NULL;
-	if (app->view == MACROS) {
+	if (app->view == APPS) {
+		const tk_app_row_t *row = selected_app_row(app);
+		text = row && !row->heading ?
+			app->app_keys[row->app].binds[row->bind].key : NULL;
+	} else if (app->view == MACROS) {
 		if (app->actions.active) {
 			const tk_action_t *a = selected_action(app);
 			if (a && (a->kind == TAM_ACTION_TEXT || a->kind == TAM_ACTION_TEMPLATE))
@@ -919,6 +933,123 @@ static void filter_macros(atom_widget *w, void *data)
 	macro_details(NULL, app);
 }
 
+static void copy_guide(atom_widget *w, void *data)
+{
+	struct app *app = data;
+	const tk_app_row_t *row = selected_app_row(app);
+	const char *url = row ? app->app_keys[row->app].guide : NULL;
+	if (url)
+		atom_label_text_set(app->status, atom_clipboard_set(w, url) == 0 ?
+			"Copied to clipboard" : "Clipboard unavailable");
+}
+
+static void app_details(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	if (app->updating)
+		return;
+	atom_label_text_set(app->status, "");
+	atom_widget *detail = new_detail(&app->apps);
+	const tk_app_row_t *row = selected_app_row(app);
+	if (!row) {
+		label(detail, "No matching application keys", "muted", true);
+		return;
+	}
+	const tk_app_t *program = &app->app_keys[row->app];
+	const tk_app_bind_t *b = program->count ? &program->binds[row->bind] : NULL;
+	atom_widget *tags = atom_box_add(detail, ATOM_HORIZONTAL);
+	atom_box_padding_set(tags, 0);
+	label(tags, program->name, "pill", false);
+	if (b)
+		label(tags, b->context, "badge", false);
+	if (b && !row->heading) {
+		label(detail, b->title, "heading", true);
+		atom_widget *keys = atom_box_add(detail, ATOM_HORIZONTAL);
+		atom_box_padding_set(keys, 0);
+		label(keys, b->key, "keycap", false);
+		label(card(detail, "Action"), b->action, NULL, true);
+	} else if (b) {
+		label(detail, "Keys in effect, as the program reports them, "
+			"including your changes.", NULL, true);
+	} else {
+		label(detail, "No keys to show", "heading", true);
+		label(detail, program->problem, "muted", true);
+	}
+	atom_widget *guide = card(detail, "Written explanation");
+	if (program->guide) {
+		label(guide, program->guide, "muted", true);
+		button(guide, "Copy link", copy_guide, app);
+	} else {
+		label(guide, "None written yet.", "muted", true);
+	}
+}
+
+static void fill_app(atom_widget *row, size_t i, void *data)
+{
+	struct app *app = data;
+	struct row_widgets *fields = atom_data_get(row);
+	if (!fields)
+		return;
+	const tk_app_row_t *item = &app->app_rows[i];
+	const tk_app_t *program = &app->app_keys[item->app];
+	char heading[96];
+	const char *title, *key = "";
+	if (item->heading) {
+		/* A program without keys says why on its own row. */
+		if (program->count) {
+			snprintf(heading, sizeof(heading), "%s · %s", program->name,
+				program->binds[item->bind].context);
+			title = heading;
+		} else {
+			title = program->name;
+			key = program->problem;
+		}
+	} else {
+		title = program->binds[item->bind].title;
+		key = program->binds[item->bind].key;
+	}
+	atom_style(fields->title, item->heading ? "accent" : "");
+	atom_label_text_set(fields->title, title);
+	atom_label_text_set(fields->combo, key);
+}
+
+static void filter_apps(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	if (app->updating || !app->apps_loaded)
+		return;
+	free(app->app_rows);
+	app->napp_rows = tk_apps_filter(app->app_keys,
+		atom_entry_text_get(app->apps.search), &app->app_rows);
+	/* Start on the first binding, past its heading. */
+	size_t selected = 0, keys = 0;
+	for (size_t i = app->napp_rows; i-- > 0;) {
+		if (!app->app_rows[i].heading) {
+			selected = i;
+			keys++;
+		}
+	}
+	app->updating = true;
+	atom_list_count_set(app->apps.list, app->napp_rows);
+	atom_list_selected_set(app->apps.list,
+		app->napp_rows ? selected : ATOM_LIST_NONE);
+	char text[80];
+	snprintf(text, sizeof(text), "%zu %s", keys, keys == 1 ? "key" : "keys");
+	atom_label_text_set(app->apps.count, text);
+	app->updating = false;
+	app_details(NULL, app);
+}
+
+/* Programs are asked only when the tab is first shown, and on reload. */
+static void load_apps(struct app *app)
+{
+	tk_apps_load(app->app_keys);
+	app->apps_loaded = true;
+	filter_apps(NULL, app);
+}
+
 static void reset_filters(atom_widget *w, void *data)
 {
 	struct app *app = data;
@@ -1259,6 +1390,8 @@ static void reload(atom_widget *w, void *data)
 	}
 	if (app->view == AVAILABILITY)
 		availability(app);
+	if (app->apps_loaded)
+		load_apps(app);
 }
 
 static void show_view(struct app *app, enum view view)
@@ -1266,8 +1399,9 @@ static void show_view(struct app *app, enum view view)
 	app->view = view;
 	for (size_t i = 0; i < COUNT(app->views); i++)
 		atom_visible_set(app->views[i], i == (size_t)view);
-	atom_style(app->tabs[0], view == MACROS ? "flat" : "accent");
+	atom_style(app->tabs[0], view == MACROS || view == APPS ? "flat" : "accent");
 	atom_style(app->tabs[1], view == MACROS ? "accent" : "flat");
+	atom_style(app->tabs[2], view == APPS ? "accent" : "flat");
 	atom_label_text_set(app->status, "");
 	if (view == AVAILABILITY) {
 		availability(app);
@@ -1276,6 +1410,10 @@ static void show_view(struct app *app, enum view view)
 		atom_focus(app->editing ? app->draft_key : app->macros.search);
 	} else if (view == SHORTCUTS) {
 		atom_focus(app->shortcuts.search);
+	} else if (view == APPS) {
+		if (!app->apps_loaded)
+			load_apps(app);
+		atom_focus(app->apps.search);
 	}
 }
 
@@ -1295,6 +1433,14 @@ static void show_macros(atom_widget *w, void *data)
 		show_view(app, MACROS);
 }
 
+static void show_apps(atom_widget *w, void *data)
+{
+	(void)w;
+	struct app *app = data;
+	if (app->view != CAPTURE)
+		show_view(app, APPS);
+}
+
 static void show_availability(atom_widget *w, void *data)
 {
 	(void)w;
@@ -1310,7 +1456,8 @@ static void focus_search(atom_widget *w, void *data)
 	else if (app->view == MACROS && app->editing)
 		atom_focus(app->draft_key);
 	else
-		atom_focus(app->view == MACROS ? app->macros.search : app->shortcuts.search);
+		atom_focus(app->view == MACROS ? app->macros.search :
+			app->view == APPS ? app->apps.search : app->shortcuts.search);
 }
 
 static void focus_list(atom_widget *w, void *data)
@@ -1332,7 +1479,8 @@ static void close_window(atom_widget *w, void *data)
 static void escape(atom_widget *w, void *data)
 {
 	struct app *app = data;
-	atom_widget *search = app->view == MACROS ? app->macros.search : app->shortcuts.search;
+	atom_widget *search = app->view == MACROS ? app->macros.search :
+		app->view == APPS ? app->apps.search : app->shortcuts.search;
 	if (app->view == AVAILABILITY)
 		show_view(app, SHORTCUTS);
 	else if (app->view == MACROS && app->editing)
@@ -1356,7 +1504,8 @@ static bool browse_keys(atom_widget *win, uint32_t code, unsigned modifiers,
 	}
 	if (!pressed || (app->view == MACROS && app->editing) ||
 	    atom_focused(app->shortcuts.search) ||
-	    atom_focused(app->macros.search) || atom_focused(app->preview))
+	    atom_focused(app->macros.search) || atom_focused(app->apps.search) ||
+	    atom_focused(app->preview))
 		return false;
 	if (modifiers == ATOM_MOD_CTRL && code == ATOM_KEY_C) {
 		copy_selected(win, app);
@@ -1411,6 +1560,7 @@ static void build_window(struct app *app)
 	label(header, "Keybindings", "heading", false);
 	app->tabs[0] = button(header, "Shortcuts", show_shortcuts, app);
 	app->tabs[1] = button(header, "Text Macros", show_macros, app);
+	app->tabs[2] = button(header, "Applications", show_apps, app);
 	char vbadge[64];
 	snprintf(vbadge, sizeof(vbadge), "v%s", TK_VERSION);
 	label(header, vbadge, "pill", false);
@@ -1447,6 +1597,11 @@ static void build_window(struct app *app)
 	app->macros.count = label(search, "", "muted", false);
 	split_add(app->views[MACROS], &app->macros, fill_macro, macro_details, app);
 
+	search = atom_box_add(app->views[APPS], ATOM_HORIZONTAL);
+	search_add(search, &app->apps, "Search application keys", filter_apps, app);
+	app->apps.count = label(search, "", "muted", false);
+	split_add(app->views[APPS], &app->apps, fill_app, app_details, app);
+
 	atom_widget *toolbar = atom_box_add(app->views[AVAILABILITY], ATOM_HORIZONTAL);
 	button(toolbar, "Back", show_shortcuts, app);
 	label(toolbar, "Availability table", "heading", false);
@@ -1457,6 +1612,7 @@ static void build_window(struct app *app)
 
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_1, show_shortcuts, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_2, show_macros, app);
+	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_3, show_apps, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_F, focus_search, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_U, reload, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_Q, close_window, app);
@@ -1493,8 +1649,9 @@ int tk_ui_run(int argc, char **argv, const char *initial_section, int auto_close
 	reload(app.win, &app);
 	show_view(&app, initial_section &&
 		(strcmp(initial_section, "macros") == 0 ||
-		 strcmp(initial_section, "actions") == 0) ?
-		MACROS : SHORTCUTS);
+		 strcmp(initial_section, "actions") == 0) ? MACROS :
+		initial_section && strcmp(initial_section, "applications") == 0 ?
+		APPS : SHORTCUTS);
 	if (auto_close_ms > 0 &&
 	    !atom_loop_timer(atom_main_loop(), (uint64_t)auto_close_ms, auto_close, &app)) {
 		fprintf(stderr, "tam-keys: unable to schedule window close\n");
@@ -1510,6 +1667,8 @@ done:
 	atom_shutdown();
 	free(app.rows);
 	free(app.filtered);
+	free(app.app_rows);
+	tk_apps_free(app.app_keys);
 	free(app.expected_macros);
 	free(app.draft_extra_triggers);
 	tk_macros_free(app.all_macros, app.nmacros);

@@ -1,0 +1,82 @@
+Editor	Ctrl+S	command:save	command:save
+Editor	Up	line-up	Line up
+Editor	Down	line-down	Line down
+Editor	Left	char-left	Char left
+Editor	Right	char-right	Char right
+Editor	Shift+Up	select-up	Select up
+Editor	Shift+Down	select-down	Select down
+Editor	Shift+Left	select-char-left	Select char left
+Editor	Shift+Right	select-char-right	Select char right
+Editor	Ctrl+Left	word-left	Word left
+Editor	Ctrl+Right	word-right	Word right
+Editor	Ctrl+Shift+Left	select-word-left	Select word left
+Editor	Ctrl+Shift+Right	select-word-right	Select word right
+Editor	Home	line-start	Line start
+Editor	End	line-end	Line end
+Editor	Shift+Home	select-line-start	Select line start
+Editor	Shift+End	select-line-end	Select line end
+Editor	Ctrl+Home	buffer-start	Buffer start
+Editor	Ctrl+End	buffer-end	Buffer end
+Editor	Ctrl+Shift+Home	select-buffer-start	Select buffer start
+Editor	Ctrl+Shift+End	select-buffer-end	Select buffer end
+Editor	PageUp	page-up	Page up
+Editor	PageDown	page-down	Page down
+Editor	Shift+PageUp	select-page-up	Select page up
+Editor	Shift+PageDown	select-page-down	Select page down
+Editor	Ctrl+PageUp	prev-tab	Prev tab
+Editor	Ctrl+PageDown	next-tab	Next tab
+Editor	Enter	insert-newline	Insert newline
+Editor	Tab	insert-tab	Insert tab
+Editor	Backspace	delete-char-left	Delete char left
+Editor	Delete	delete-char-right	Delete char right
+Editor	Insert	toggle-overwrite	Toggle overwrite
+Editor	Ctrl+Backspace	delete-word-left	Delete word left
+Editor	Alt+Backspace	delete-word-left	Delete word left
+Editor	Ctrl+O	open	Open
+Editor	Ctrl+Q	quit	Quit
+Editor	Ctrl+Z	undo	Undo
+Editor	Ctrl+Y	redo	Redo
+Editor	Ctrl+C	copy	Copy
+Editor	Ctrl+X	cut	Cut
+Editor	Ctrl+V	paste	Paste
+Editor	Ctrl+A	select-all	Select all
+Editor	Ctrl+D	close	Close
+Editor	Ctrl+E	execute	Execute
+Editor	Ctrl+L	clear-screen	Clear screen
+Editor	Ctrl+F	find	Find
+Editor	Ctrl+N	new	New
+Editor	Ctrl+K	kill-line	Kill line
+Editor	Ctrl+R	replace	Replace
+Editor	Ctrl+U	update	Update
+Editor	Ctrl+G	guidance	Guidance
+Editor	Alt+<	buffer-start	Buffer start
+Editor	Alt+>	buffer-end	Buffer end
+Editor	Alt+D	delete-word-right	Delete word right
+Editor	Alt+E	command-prompt	Command prompt
+Editor	Alt+J	find-next	Find next
+Editor	Alt+Shift+J	find-prev	Find prev
+Editor	Alt+T	next-tab	Next tab
+Editor	Alt+Shift+T	prev-tab	Prev tab
+Editor	Ctrl+Delete	delete-word-right	Delete word right
+Editor	Alt+Enter	insert-newline	Insert newline
+Editor	Alt+F	find-literal	Find literal
+Editor	Alt+W	toggle-softwrap	Toggle softwrap
+Editor	Alt+M	toggle-mark	Toggle mark
+Editor	Alt+.	word-right	Word right
+Editor	Alt+,	word-left	Word left
+Editor	Alt+N	spawn-multi-cursor	Spawn multi cursor
+Editor	Alt+Shift+M	spawn-multi-cursor-select	Spawn multi cursor select
+Editor	Alt+X	skip-multi-cursor	Skip multi cursor
+Editor	Alt+P	remove-multi-cursor	Remove multi cursor
+Editor	Alt+C	remove-all-multi-cursors	Remove all multi cursors
+Editor	Alt+Shift+Up	spawn-multi-cursor-up	Spawn multi cursor up
+Editor	Alt+Shift+Down	spawn-multi-cursor-down	Spawn multi cursor down
+Editor	Alt+Up	move-lines-up	Move lines up
+Editor	Alt+Down	move-lines-down	Move lines down
+Editor	F1	guidance	Guidance
+Editor	F2	save	Save
+Editor	F3	find-next	Find next
+Editor	F4	quit	Quit
+Editor	F7	find	Find
+Editor	F10	quit	Quit
+Editor	Escape	cancel-mode	Cancel mode

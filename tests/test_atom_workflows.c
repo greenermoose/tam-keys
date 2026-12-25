@@ -2,6 +2,7 @@
 /* Exercise the Ta callbacks offscreen with isolated bindings and macro files. */
 #include <assert.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 
 #include "../src/ui_atom.c"
 
@@ -58,6 +59,47 @@ static void check_composer(struct app *app, const char *dir)
 	assert(unsetenv("TAM_PANE_SOCKET") == 0);
 }
 
+/* The Applications tab asks only when shown. A stand-in tam-edit on PATH
+ * answers; the other programs are absent. */
+static void check_apps(struct app *app, const char *dir)
+{
+	char bin[512], tool[600];
+	snprintf(bin, sizeof(bin), "%s.bin", dir);
+	assert(mkdir(bin, 0700) == 0);
+	snprintf(tool, sizeof(tool), "%s/tam-edit", bin);
+	write_fixture(tool, "#!/bin/sh\nprintf 'Editor\\tCtrl+S\\tsave\\tSave\\n'\n");
+	assert(chmod(tool, 0700) == 0);
+	const char *old = getenv("PATH");
+	char *path = strdup(old ? old : "");
+	assert(setenv("PATH", bin, 1) == 0);
+
+	assert(!app->apps_loaded);
+	show_view(app, APPS);
+	assert(app->apps_loaded && app->napp_rows == TK_APP_COUNT + 1);
+	check_browser_height(app->win, &app->apps);
+	const tk_app_row_t *row = selected_app_row(app);
+	assert(row && !row->heading);
+	assert(strcmp(app->app_keys[row->app].binds[row->bind].key, "Ctrl+S") == 0);
+	const tk_app_row_t *last = &app->app_rows[app->napp_rows - 1];
+	assert(last->heading && !app->app_keys[last->app].count);
+	assert(strcmp(app->app_keys[last->app].problem, "Not installed") == 0);
+	assert(strcmp(atom_label_text_get(app->apps.count), "1 key") == 0);
+	atom_list_selected_set(app->apps.list, 0);
+	app_details(NULL, app);
+	assert(atom_entry_text_set(app->apps.search, "save") == 0);
+	filter_apps(NULL, app);
+	assert(app->napp_rows == 2);
+	escape(NULL, app);
+	filter_apps(NULL, app);
+	assert(app->napp_rows == TK_APP_COUNT + 1);
+
+	assert(setenv("PATH", path, 1) == 0);
+	free(path);
+	assert(unlink(tool) == 0 && rmdir(bin) == 0);
+	app->apps_loaded = false;
+	show_view(app, SHORTCUTS);
+}
+
 int main(int argc, char **argv)
 {
 	assert(argc == 2);
@@ -76,6 +118,7 @@ int main(int argc, char **argv)
 	show_view(&app, SHORTCUTS);
 	check_browser_height(app.win, &app.shortcuts);
 	check_composer(&app, argv[1]);
+	check_apps(&app, argv[1]);
 
 	try_shortcut(NULL, &app);
 	assert(capture_key(&app, false, ATOM_KEY_1, ATOM_MOD_META | ATOM_MOD_SHIFT, "1", true));
@@ -230,6 +273,8 @@ int main(int argc, char **argv)
 	atom_shutdown();
 	free(app.rows);
 	free(app.filtered);
+	free(app.app_rows);
+	tk_apps_free(app.app_keys);
 	free(app.expected_macros);
 	free(app.draft_extra_triggers);
 	tk_macros_free(app.all_macros, app.nmacros);

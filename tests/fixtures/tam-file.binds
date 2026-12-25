@@ -1,0 +1,27 @@
+Browser	Ctrl+X	quit	Quit
+Browser	Ctrl+G	guidance	Show or hide guidance
+Browser	Ctrl+U	refresh	Refresh the view
+Browser	Ctrl+L	redraw	Redraw the screen
+Browser	Ctrl+S	sort	Change the sort order
+Browser	Ctrl+F	filter	Filter entries
+Browser	Ctrl+P	path	Enter a path
+Browser	/	find	Find as you type
+Browser	~	home	Go to the home directory
+Browser	-	back	Go to the previous directory
+Browser	Enter	open	Open the selected item
+Browser	Ctrl+O	open	Open the selected item
+Browser	j	down	Move down
+Browser	k	up	Move up
+Browser	h	parent	Go to the parent directory
+Browser	l	enter	Enter the selected directory
+Browser	g	first	Go to the first entry (press twice)
+Browser	Shift+G	last	Go to the last entry
+Browser	Up	up	Move up
+Browser	Down	down	Move down
+Browser	Home	first	Go to the first entry
+Browser	End	last	Go to the last entry
+Browser	PageUp	page-up	Move up a screen
+Browser	PageDown	page-down	Move down a screen
+Browser	Left	pane-left	Move to the pane on the left
+Browser	Right	pane-right	Move to the pane on the right
+Browser	Escape	cancel	Hide guidance

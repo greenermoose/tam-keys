@@ -1,7 +1,7 @@
 # P03: One place to find and change keys (0.3.x)
 
 **Status:** in progress, 0.3.0 to 0.3.3. KB11 (`0.3.0`) and KB14 (`0.3.1`)
-are done. Next: KB24.
+are done, and KB24 (`0.3.2`). Next: KB25.
 
 ## Goal
 
@@ -59,7 +59,7 @@ next free one and keep the KB number.
 
 ### KB24 — Browse application keys (0.3.2)
 
-- **Status:** todo
+- **Status:** done 2026-12-24, 0.3.2 ([W20](../work/W20-application-keys))
 - **Who:** agent
 - **Needs:** KB14
 - **Claim:** src/, tests/, arch/
@@ -103,5 +103,6 @@ next free one and keep the KB number.
 
 ## Open points
 
-- The name of the records option, for example `--binds`. Settle it in KB26
-  or KB24, whichever comes first.
+- None. KB24 settled the records option: `--binds`, one line per key in
+  effect, as context, key, action and title separated by tabs
+  ([arch/ipc-and-capture.md](../arch/ipc-and-capture.md)).

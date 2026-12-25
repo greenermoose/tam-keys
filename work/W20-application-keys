@@ -1,0 +1,36 @@
+W20 APPLICATION KEYS (KB24, 0.3.2)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Plan: Do the next work slice of tam-keys"
+  Fred: "Start the plan"
+
+DONE
+
+  - No program could list its keys, so the plan widened the slice:
+    tam-edit 1.3.5 and tam-file 0.2.5 gained --binds.
+  - src/apps.c asks six programs and reads their answers; the
+    Applications tab (Ctrl+3) lists them by program and context, with
+    search. Programs without keys come last and say why.
+  - make test and make sanitize pass, built against tam-atom d3dfaef
+    (0.6.13) as committed. tests/fixtures hold output of the two
+    programs with one key changed in a temporary config.
+  - The tab was checked in offscreen renders with real output.
+
+FAILED
+
+  - A block above the list naming the silent programs took a fifth of
+    the window and repeated the list, so their rows carry the reason.
+
+NOT TRIED
+
+  - The tab on a live desktop. Nothing was installed.
+
+HANDOFF
+
+  KB24 is done. Next is KB25 (0.3.3), change key bindings. The tab shows
+  keys only once tam-edit 1.3.5 and tam-file 0.2.5 are installed too.
