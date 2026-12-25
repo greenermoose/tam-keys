@@ -14,7 +14,7 @@ fi
 
 tmp=$(mktemp -d /tmp/tk-atom.XXXXXX)
 pane_pid=
-keys_pid=
+keys_pids=
 stop_pane() {
 	if [ -n "$pane_pid" ]; then
 		kill "$pane_pid" 2>/dev/null || true
@@ -23,10 +23,10 @@ stop_pane() {
 	fi
 }
 cleanup() {
-	if [ -n "$keys_pid" ]; then
-		kill "$keys_pid" 2>/dev/null || true
-		wait "$keys_pid" 2>/dev/null || true
-	fi
+	for pid in $keys_pids; do
+		kill "$pid" 2>/dev/null || true
+		wait "$pid" 2>/dev/null || true
+	done
 	stop_pane
 	rm -rf "$tmp"
 }
@@ -39,26 +39,24 @@ fail() {
 	exit 1
 }
 
-check_section() {
+# Open one section beside the others.
+open_section() {
 	section=$1
 	shift
-	before=$(grep -c 'window mapped:.*org.tamlinux.keys' "$tmp/pane.log" || true)
-	env "$@" "$bin" --section "$section" --close-after-ms 900 &
-	keys_pid=$!
-	for _ in $(seq 40); do
-		now=$(grep -c 'window mapped:.*org.tamlinux.keys' "$tmp/pane.log" || true)
-		[ "$now" -gt "$before" ] && break
-		kill -0 "$keys_pid" 2>/dev/null || break
-		sleep 0.05
+	env "$@" "$bin" --section "$section" --close-after-ms 500 &
+	keys_pids="$keys_pids $!"
+	opened=$((opened + 1))
+}
+
+# Every section opened must map its window, close by itself and succeed.
+check_sections() {
+	for pid in $keys_pids; do
+		wait "$pid" || fail "a section exited unsuccessfully at scale $scale"
 	done
-	[ "$now" -gt "$before" ] || fail "$section did not map at scale $scale"
-	for _ in $(seq 60); do
-		kill -0 "$keys_pid" 2>/dev/null || break
-		sleep 0.05
-	done
-	kill -0 "$keys_pid" 2>/dev/null && fail "$section did not auto-close at scale $scale"
-	wait "$keys_pid" || fail "$section exited unsuccessfully at scale $scale"
-	keys_pid=
+	keys_pids=
+	mapped=$(grep -c 'window mapped:.*org.tamlinux.keys' "$tmp/pane.log" || true)
+	[ "$mapped" -eq "$opened" ] ||
+		fail "$mapped of $opened sections mapped at scale $scale"
 }
 
 cat >"$tmp/macros.json" <<'JSON'
@@ -97,24 +95,27 @@ for scale in 1.00 1.25; do
 	env WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman \
 		"$pane" -d -c "$config" >"$tmp/pane.log" 2>&1 &
 	pane_pid=$!
+	opened=0
 	socket=
-	for _ in $(seq 80); do
+	for _ in $(seq 500); do
 		for candidate in "$runtime/tam-pane/"wayland-*.sock; do
 			[ -S "$candidate" ] && socket=$candidate && break
 		done
 		[ -n "$socket" ] && break
-		sleep 0.05
+		kill -0 "$pane_pid" 2>/dev/null || break
+		sleep 0.01
 	done
 	[ -n "$socket" ] || fail "compositor socket did not appear"
 	export WAYLAND_DISPLAY="$(basename "$socket" .sock)" TAM_PANE_SOCKET="$socket"
 	"$pane" msg monitors | grep -F "scale=$scale	" >/dev/null ||
 		fail "headless output was not configured at scale $scale"
-	check_section shortcuts
-	check_section applications
-	check_section macros TAMLINUX_MACROS_FILE="$tmp/macros.json"
-	check_section actions TAMLINUX_ACTIONS_FILE="$tmp/actions" TAMLINUX_ACTIONS_SYS_DIR="" TAMLINUX_ACTIONS_LOCAL_DIR=""
-	check_section shortcuts TAM_KEYS_BINDS_FILE="$tmp/empty-binds"
-	check_section macros TAMLINUX_MACROS_FILE="$tmp/empty-macros.json"
+	open_section shortcuts
+	open_section applications
+	open_section macros TAMLINUX_MACROS_FILE="$tmp/macros.json"
+	open_section actions TAMLINUX_ACTIONS_FILE="$tmp/actions" TAMLINUX_ACTIONS_SYS_DIR="" TAMLINUX_ACTIONS_LOCAL_DIR=""
+	open_section shortcuts TAM_KEYS_BINDS_FILE="$tmp/empty-binds"
+	open_section macros TAMLINUX_MACROS_FILE="$tmp/empty-macros.json"
+	check_sections
 	cmp "$tmp/macros.json" "$tmp/expected.json"
 	printf 'test_atom_headless: all sections mapped and auto-closed at %s\n' "$scale"
 	stop_pane

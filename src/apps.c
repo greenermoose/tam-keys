@@ -17,7 +17,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef ASK_TIMEOUT_MS /* the test build waits less */
 #define ASK_TIMEOUT_MS 1000
+#endif
 
 #define GUIDE(name) \
 	"https://github.com/greenermoose/" name "/blob/dev/keys/keybindings.md"

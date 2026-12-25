@@ -3,9 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-25, with W23
+Updated: 2026-12-25
 
 STATE
+
+  0.3.6 on dev: the deadline for asking an application is a build value, so
+  its test is short. The headless test opens the six sections at once.
+  Behavior is unchanged. Not installed.
 
   0.3.5 on dev (W23): New action asks for a name, the text and an optional
   shortcut; the ID is made from the name. Installed in ~/.local/bin on
