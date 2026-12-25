@@ -3,14 +3,17 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W21
+Updated: 2026-12-25, with W21
 
 STATE
 
   0.3.3 on dev (W21, KB25): "Change keys" on an action's details, with
   named refusals and Undo (Ctrl+Z). Build with libtam 0.39.1 or comments
-  inside an edited action are lost. Installed in ~/.local/bin on bosgame
-  since 2026-12-24; Fred has not tried it.
+  inside an edited action are lost. Installed in ~/.local/bin on bosgame.
+  Fred tried it there on 2026-12-25, rebuilt with tam-atom 0.6.16, and
+  said scrolling and the macro trial (KT3) both work. The macros are
+  imported and one edited action is saved. He has not reported trying
+  Change keys, sequences or typed tokens.
 
   0.3.2 on dev (W20, KB24): an Applications tab (Ctrl+3) lists the keys
   programs report with --binds (arch/ipc-and-capture.md). tam-edit
@@ -81,9 +84,9 @@ NEXT
 
 WAITING FOR FRED
 
-  KT3, importing macros, which makes the actions file that Change keys
-  needs. KT4, using sequences one-handed. The builds are in ~/.local/bin on
-  bosgame; the new tam-pane starts with the next tam-desktop.
+  KT4, using sequences one-handed. Change keys (0.3.3), which can now be
+  tried because the actions file exists. The builds are in ~/.local/bin on
+  bosgame and tam-pane 0.9.2 is running.
 
 WATCH OUT
 

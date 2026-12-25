@@ -5,7 +5,7 @@ Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
 and an opt-in EFL (Elementary) interface.
 
 - **Current version:** `0.3.3` (branch `dev`)
-- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03 slices done with KB25 / `0.3.3`, awaiting Fred's trial; PH04 planned).
+- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03 slices done with KB25 / `0.3.3`, KT3 passed 2026-12-25, KT4 and Change keys await Fred's trial; PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -83,7 +83,8 @@ Fred decided these on 2026-11-27:
 ## Next slice
 
 The keyboard slices in [P03](plans/P03-app-keymaps-and-rebinding.md) are all
-done. PH03 waits for Fred's trial.
+done. Fred's import and edit trial (KT3) passed on 2026-12-25. PH03 waits
+for his trials of sequences (KT4) and Change keys.
 
 ## How a milestone is done
 
