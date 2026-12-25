@@ -17,8 +17,9 @@ STATE
   inside an edited action are lost.
   Fred tried it on bosgame on 2026-12-25, rebuilt with tam-atom 0.6.16, and
   said scrolling and the macro trial (KT3) both work. The macros are
-  imported and one edited action is saved. He has not reported trying
-  Change keys, sequences or typed tokens.
+  imported and one edited action is saved. A sequence works too (KT4), and
+  the name tam-keys stays. He has not reported trying Change keys or typed
+  tokens.
 
   0.3.2 on dev (W20, KB24): an Applications tab (Ctrl+3) lists the keys
   programs report with --binds (arch/ipc-and-capture.md). tam-edit
@@ -90,9 +91,9 @@ NEXT
 WAITING FOR FRED
 
   0.3.4: no false conflicts in the Actions tab.
-  KT4, using sequences one-handed. Change keys (0.3.3), which can now be
-  tried because the actions file exists. The builds are in ~/.local/bin on
-  bosgame and tam-pane 0.9.2 is running.
+  Change keys (0.3.3), which can now be tried because the actions file
+  exists. The builds are in ~/.local/bin on bosgame and tam-pane 0.9.2 is
+  running.
 
 WATCH OUT
 
