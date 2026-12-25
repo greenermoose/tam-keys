@@ -1,6 +1,6 @@
 # P03: One place to find and change keys (0.3.x)
 
-**Status:** in progress, 0.3.0 to 0.3.3. KB11 (`0.3.0`) and KB14 (`0.3.1`)
+**Status:** done 2026-12-25, 0.3.0 to 0.3.4, after Fred's trials. KB11 (`0.3.0`) and KB14 (`0.3.1`)
 are done, as are KB24 (`0.3.2`) and KB25 (`0.3.3`).
 
 ## Goal

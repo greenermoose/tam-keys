@@ -5,7 +5,7 @@ Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
 and an opt-in EFL (Elementary) interface.
 
 - **Current version:** `0.3.4` (branch `dev`)
-- **Progress:** 1 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed; PH03 slices done with KB25 / `0.3.3`, KT3 and KT4 passed 2026-12-25, Change keys awaits Fred's trial; PH04 planned).
+- **Progress:** 2 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed, keyboard diagram planned; PH03 done 2026-12-25 after Fred's trials; PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.
 
@@ -15,8 +15,8 @@ and an opt-in EFL (Elementary) interface.
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.1.x | Replicate the Quickshell Keybinding Explorer in C17 + EFL with `tam-pane` IPC, shortcut capture, and text macro management | [P01-parity-foundation.md](plans/P01-parity-foundation.md) | Done (2026-11-27) |
 | **PH02** | 0.2.x | Add physical keyboard layout visualizer (`fred.keyboard` board view) and `tam-pane` one-handed chord composer preview | [P02-keyboard-board-and-chord-integration.md](plans/P02-keyboard-board-and-chord-integration.md) | In progress |
-| **PH03** | 0.3.x | Browse per-application Tamlinux keymaps (`keys/keybindings.md`) and edit user bindings in the shared `libtam` format | [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md) | In progress |
-| **PH04** | 1.0.0 | Retire the Quickshell Keybinding Explorer service and make `tam-keys` Tamlinux's sole shortcut explorer (only on Fred's word) | [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md) | Quickshell is retired; 1.0.0 waits for PH02, PH03 and Fred |
+| **PH03** | 0.3.x | Browse per-application Tamlinux keymaps (`keys/keybindings.md`) and edit user bindings in the shared `libtam` format | [P03-app-keymaps-and-rebinding.md](plans/P03-app-keymaps-and-rebinding.md) | Done (2026-12-25) |
+| **PH04** | 1.0.0 | Retire the Quickshell Keybinding Explorer service and make `tam-keys` Tamlinux's sole shortcut explorer (only on Fred's word) | [P04-retire-quickshell-explorer.md](plans/P04-retire-quickshell-explorer.md) | Quickshell is retired; 1.0.0 waits for PH02 and Fred |
 
 ## Decided
 
@@ -84,8 +84,10 @@ Fred decided these on 2026-11-27:
 ## Next slice
 
 The keyboard slices in [P03](plans/P03-app-keymaps-and-rebinding.md) are all
-done. Fred's trials of importing and editing (KT3) and of sequences (KT4)
-passed on 2026-12-25. PH03 waits for his trial of Change keys.
+done. Fred's trials of importing and editing (KT3), sequences (KT4) and
+Change keys passed on 2026-12-25, so PH03 is done. The keyboard diagram in
+[P02](plans/P02-keyboard-board-and-chord-integration.md) is what remains
+before 1.0.0.
 
 ## How a milestone is done
 
