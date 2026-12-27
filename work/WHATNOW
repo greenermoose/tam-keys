@@ -3,9 +3,12 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-25
+Updated: 2026-12-27, with W25
 
 STATE
+
+  0.3.8 on dev (W25): shorter rebuilds. The program is unchanged. Not
+  installed.
 
   0.3.6 on dev: the deadline for asking an application is a build value, so
   its test is short. The headless test opens the six sections at once.

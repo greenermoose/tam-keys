@@ -4,7 +4,7 @@
 Manager, written in C17 with `libtam`, a default tam-atom (Ta) interface,
 and an opt-in EFL (Elementary) interface.
 
-- **Current version:** `0.3.6` (branch `dev`)
+- **Current version:** `0.3.8` (branch `dev`)
 - **Progress:** 2 of 4 phases done (PH01 parity foundation complete; PH02 default Ta landed, keyboard diagram planned; PH03 done 2026-12-25 after Fred's trials; PH04 planned).
 - **Versioning:** Semantic versioning; during `0.x`, minor marks a phase and
   patch marks milestones or fixes within it.

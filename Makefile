@@ -105,11 +105,14 @@ endif
 $(OUT)/ui_atom.o: $(ATOM_VERSION_H)
 $(OUT)/ui_atom.o: override CFLAGS += $(ATOM_INC_FLAGS)
 
-$(OUT)/%.o: src/%.c VERSION Makefile
+# These two print the version.
+$(OUT)/main.o $(OUT)/ui_atom.o: VERSION
+
+$(OUT)/%.o: src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile ensure-atom
+$(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile | ensure-atom
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(UI_LIBS) -lm
 
