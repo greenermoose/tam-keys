@@ -72,8 +72,10 @@ UI_OBJS = $(OUT)/main.o $(OUT)/ui_atom.o
 LIBTAM_KEYMAP ?= $(dir $(LIBTAM))libtam-keymap.a
 LIBTAM_ACTIONS ?= $(dir $(LIBTAM))libtam-actions.a
 CORE_LIBS = $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP) $(LIBTAM)
-UI_LIBS = $(ATOM_LIB) $(CORE_LIBS)
-UI_DEPS = $(ATOM_LIB) $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP)
+# tam-keys reload is libtam-tui's signal.
+LIBTAM_TUI ?= $(dir $(LIBTAM))libtam-tui.a
+UI_LIBS = $(ATOM_LIB) $(LIBTAM_TUI) $(CORE_LIBS)
+UI_DEPS = $(ATOM_LIB) $(LIBTAM_TUI) $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP)
 
 TEST_NAMES = test_json test_model test_catalog test_macros test_backend test_composer test_apps
 TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))

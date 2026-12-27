@@ -5,6 +5,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "tam_keys.h"
 #include "tam_keys_ui.h"
+#include <errno.h>
+#include <tam_tui.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -18,6 +20,7 @@
 static void print_usage(FILE *fp) {
 	fprintf(fp,
 		"usage: tam-keys [options]\n"
+		"       tam-keys reload [PROGRAM]      running programs read their keys again\n"
 		"\n"
 		"Options:\n"
 		"  --section NAME                      shortcuts, actions, macros or applications\n"
@@ -31,6 +34,19 @@ static void print_usage(FILE *fp) {
 int main(int argc, char **argv) {
 	if (tam_install_guard("tam-keys") != 0)
 		return 1;
+
+	if (argc >= 2 && strcmp(argv[1], "reload") == 0) {
+		if (argc > 3) {
+			print_usage(stderr);
+			return 2;
+		}
+		if (tam_tui_keys_signal(argc == 3 ? argv[2] : NULL) != 0) {
+			fprintf(stderr, "tam-keys: cannot signal a reload: %s\n",
+			        strerror(errno));
+			return 1;
+		}
+		return 0;
+	}
 
 	bool mode_print = false;
 	bool mode_records = false;
