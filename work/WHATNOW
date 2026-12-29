@@ -3,9 +3,12 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W25
+Updated: 2026-12-29, with W26
 
 STATE
+
+  0.3.9 on dev (W26): the terminal binding is described by the program's
+  name, as tam-twig 0.4.96 binds it. Not installed.
 
   0.3.8 on dev (W25): shorter rebuilds. The program is unchanged. Not
   installed.

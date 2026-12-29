@@ -39,7 +39,7 @@ static const char *COMMAND_TABLE =
 	"\t\tx\n";
 
 static const char *PANE_BINDS =
-	"bind\tmods=Meta\tkey=Return\tlocked=0\taction=spawn /usr/bin/tamlinux/tam-launch-terminal --tam-last\tdesc=Terminal\n"
+	"bind\tmods=Meta\tkey=Return\tlocked=0\taction=spawn tam-launch-terminal --tam-last\tdesc=Terminal\n"
 	"bind\tmods=Meta+Shift\tkey=code:10\tlocked=0\taction=tag move 1\tdesc=Move window to tag 1\n"
 	"bind\tmods=Meta\tkey=k\tlocked=0\taction=spawn tam-keys\tdesc=Keybindings\n";
 

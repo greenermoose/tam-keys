@@ -411,7 +411,7 @@ const char *tk_find_explanation(const char *dispatcher, const char *arg) {
 		  "Toggle touchpad input device on or off." },
 		{ "foot",
 		  "Launch Foot, the fast Wayland terminal emulator." },
-		{ "/usr/bin/tamlinux/tam-launch-terminal --tam-last",
+		{ "tam-launch-terminal --tam-last",
 		  "Launch the Tamlinux terminal emulator (tam-last)." },
 		{ "micro",
 		  "Launch Micro, the terminal text editor." },
