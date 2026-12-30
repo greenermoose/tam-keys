@@ -5,7 +5,7 @@
 
 ## Desktop launch binding (`tam-pane`)
 
-- `Meta + K` launches `tam-keys` (`Keybindings`).
+The `tam-pane` desktop launches `tam-keys` (`Keybindings`) on `Meta+K`.
 
 ## Application bindings inside `tam-keys`
 
@@ -41,5 +41,8 @@
   4. Closes the **Availability table** view back to the shortcut list.
   5. Clears a non-empty shortcut search query.
   6. Closes `tam-keys` when already at the top-level browsing state.
-- `Ctrl + Q` or `Meta + Backspace` closes `tam-keys` immediately (when not
-  actively capturing shortcuts).
+- `Ctrl + Q` closes `tam-keys` immediately when it is not actively
+  capturing shortcuts.
+
+In 0.3.10, `Ctrl+Q` replaces `Meta+Backspace` as the close shortcut.
+The Close button and `Escape` from the top-level view still close the window.

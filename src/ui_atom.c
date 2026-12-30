@@ -1799,7 +1799,6 @@ static void build_window(struct app *app)
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_F, focus_search, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_U, reload, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_Q, close_window, app);
-	atom_win_key(app->win, ATOM_MOD_META, ATOM_KEY_BACKSPACE, close_window, app);
 	atom_win_key(app->win, 0, ATOM_KEY_ESC, escape, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_N, new_macro, app);
 	atom_win_key_filter_set(app->win, browse_keys, app);

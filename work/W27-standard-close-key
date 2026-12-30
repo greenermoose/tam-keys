@@ -1,0 +1,25 @@
+W27 USE THE STANDARD CLOSE SHORTCUT
+
+Date: 2026-12-29
+AI harness: Codex CLI 0.180.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "2. Migrate and verify each program"
+
+DONE
+
+  - Removed Meta+Backspace from the application's shortcuts. Ctrl+Q
+    remains the Close shortcut. The desktop still launches on Meta+K.
+  - Recorded both layers in the key reference. idol-check passes.
+  - make test passed, including app workflows and window mapping at
+    both tested scales on a headless compositor.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Include the Close shortcut migration when delivering 0.3.10.
