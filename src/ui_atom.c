@@ -1737,19 +1737,22 @@ static atom_widget *filter_add(atom_widget *parent, const char *name,
 
 static void build_window(struct app *app)
 {
-	atom_widget *root = atom_box_add(app->win, ATOM_VERTICAL);
+	atom_style(app->win, "flush");
+	atom_widget *all = atom_box_add(app->win, ATOM_VERTICAL);
+	atom_box_padding_set(all, 0);
+	atom_box_spacing_set(all, 0);
+	atom_expand(all, 1, 1);
+	atom_win_header_add(all, "tam-keys", TK_VERSION);
+	atom_widget *root = atom_box_add(all, ATOM_VERTICAL);
+	atom_box_padding_set(root, 10);
 	atom_expand(root, 1, 1);
 	atom_widget *header = atom_box_add(root, ATOM_HORIZONTAL);
 	label(header, "Keybindings", "heading", false);
 	app->tabs[0] = button(header, "Shortcuts", show_shortcuts, app);
 	app->tabs[1] = button(header, "Text Macros", show_macros, app);
 	app->tabs[2] = button(header, "Applications", show_apps, app);
-	char vbadge[64];
-	snprintf(vbadge, sizeof(vbadge), "v%s", TK_VERSION);
-	label(header, vbadge, "pill", false);
 	app->status = label(header, "", "muted", false);
 	atom_expand(app->status, 1, 0);
-	button(header, "Close", close_window, app);
 
 	app->composer_card = card(root, "Composer");
 	app->composer_summary = label(app->composer_card, "", "heading", true);
