@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Generate src/catalog_data.h from a saved BindingCatalog.js.
 
 local script_dir = arg[0]:match("^(.*)/[^/]+$") or "."
