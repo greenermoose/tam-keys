@@ -33,17 +33,12 @@ PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
+# libtam and tam-atom come from these folders, never from a checkout beside
+# this one, which may hold unfinished work.
 LIBTAM_PREFIX ?= $(HOME)/.local
-ifneq ($(wildcard $(LIBTAM_PREFIX)/include/tam.h),)
+ATOM_PREFIX ?= $(HOME)/.local
 LIBTAM_INC ?= $(LIBTAM_PREFIX)/include
-else
-LIBTAM_INC ?= ../libtam/include
-endif
-ifneq ($(wildcard $(LIBTAM_PREFIX)/lib/libtam.a),)
 LIBTAM ?= $(LIBTAM_PREFIX)/lib/libtam.a
-else
-LIBTAM ?= ../libtam/build/libtam.a
-endif
 B ?= build
 OUT = $(B)
 
@@ -58,14 +53,10 @@ CORE_SRCS = src/json.c src/model.c src/catalog.c src/macros.c src/backend.c src/
 CORE_OBJS = $(patsubst src/%.c,$(OUT)/%.o,$(CORE_SRCS))
 
 TAM_MACRO ?= $(or $(abspath $(wildcard ../tam-twig/src/commands/tam-macro/build/tam-macro)),tam-macro)
-ATOM_DIR ?= ../tam-atom
-ATOM_BUILD ?= $(ATOM_DIR)/build
-ATOM_PREFIX ?= $(HOME)/.local
-ATOM_LIB ?= $(if $(wildcard $(ATOM_DIR)/build/libatom.a),$(ATOM_DIR)/build/libatom.a,$(if $(wildcard $(ATOM_PREFIX)/lib/libatom.a),$(ATOM_PREFIX)/lib/libatom.a,$(ATOM_DIR)/build/libatom.a))
-ATOM_FROM_SIBLING := $(filter $(ATOM_DIR)/build/libatom.a,$(ATOM_LIB))
-ATOM_INCLUDE ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_DIR)/include,$(ATOM_PREFIX)/include)
-ATOM_VERSION_H ?= $(if $(ATOM_FROM_SIBLING),$(ATOM_BUILD)/include/atom/version.h,$(ATOM_PREFIX)/include/atom/version.h)
-ATOM_INC_FLAGS = -I$(ATOM_INCLUDE) $(if $(ATOM_FROM_SIBLING),-I$(ATOM_BUILD)/include)
+ATOM_LIB ?= $(ATOM_PREFIX)/lib/libatom.a
+ATOM_INCLUDE ?= $(ATOM_PREFIX)/include
+ATOM_VERSION_H ?= $(ATOM_INCLUDE)/atom/version.h
+ATOM_INC_FLAGS = -I$(ATOM_INCLUDE)
 UI_OBJS = $(OUT)/main.o $(OUT)/ui_atom.o
 # Ta matches Compose sequences with libtam-keymap, and KB11 reads/writes
 # keyboard actions with libtam-actions, both beside libtam.a.
@@ -80,27 +71,13 @@ UI_DEPS = $(ATOM_LIB) $(LIBTAM_TUI) $(LIBTAM_ACTIONS) $(LIBTAM_KEYMAP)
 TEST_NAMES = test_json test_model test_catalog test_macros test_backend test_composer test_apps
 TEST_BINS = $(addprefix $(OUT)/tests/,$(TEST_NAMES))
 
-.PHONY: all _all test _test sanitize _sanitize install _install uninstall _uninstall clean _clean ensure-atom
+.PHONY: all _all test _test sanitize _sanitize install _install uninstall _uninstall clean _clean
 
 all:
 	+@$(RUN_SESSION) "tam-keys: all" $(MAKE) --no-print-directory _all
 
 _all:
 	+@$(RUN_STAGE) "Build tam-keys" $(MAKE) $(PAR) --no-print-directory $(OUT)/tam-keys
-
-# Always rebuild sibling tam-atom before linking so a newer scroller.c cannot
-# hide behind a stale libatom.a (Availability thumb-drag regression). When
-# building against an installed ATOM_PREFIX (e.g. source-install), skip it.
-ifneq ($(ATOM_FROM_SIBLING),)
-ensure-atom:
-	$(MAKE) -C $(ATOM_DIR)
-
-$(ATOM_LIB) $(ATOM_VERSION_H): ensure-atom
-	@:
-else
-ensure-atom:
-	@:
-endif
 
 $(OUT)/ui_atom.o: $(ATOM_VERSION_H)
 $(OUT)/ui_atom.o: override CFLAGS += $(ATOM_INC_FLAGS)
@@ -112,7 +89,7 @@ $(OUT)/%.o: src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile | ensure-atom
+$(OUT)/tam-keys: $(CORE_OBJS) $(UI_OBJS) $(UI_DEPS) $(LIBTAM) Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(CORE_OBJS) $(UI_OBJS) $(UI_LIBS) -lm
 

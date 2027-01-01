@@ -3,9 +3,13 @@ WHATNOW
 What tam-keys is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-30, with W28
+Updated: 2027-01-01, with W30
 
 STATE
+
+  0.3.13 on dev (W30): the build uses LIBTAM_PREFIX and
+  ATOM_PREFIX (default ~/.local), never the checkouts beside this one.
+  The program is unchanged. Install tam-atom to try a change to it here.
 
   0.3.12 on dev (W29): g, Ctrl+G and Meta+G open the shared Guide.
 

@@ -62,8 +62,9 @@ WHAT IT DOES
 BUILDING AND RUNNING
 
   Needs: a C17 compiler, make, libtam under LIBTAM_PREFIX (default
-  $HOME/.local), and a built sibling tam-atom (libatom.a). ATOM_DIR and
-  ATOM_BUILD override the toolkit source and build paths.
+  $HOME/.local) and tam-atom under ATOM_PREFIX (the same default). To
+  build against a tam-atom you are changing, install it to a folder and
+  name that folder. A checkout beside this one is never used.
 
     make              build build/tam-keys (Ta / tam-atom)
     make test         run unit tests and headless tam-pane checks
