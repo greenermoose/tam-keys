@@ -7,6 +7,8 @@ Updated: 2026-12-30, with W28
 
 STATE
 
+  0.3.12 on dev (W29): g, Ctrl+G and Meta+G open the shared Guide.
+
   0.3.11 on dev (W28): the window starts with the standard header (name,
   version, close X) from tam-atom 0.6.35, which it now needs.
 

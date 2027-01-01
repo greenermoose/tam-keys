@@ -1735,6 +1735,27 @@ static atom_widget *filter_add(atom_widget *parent, const char *name,
 	return w;
 }
 
+static void show_guide(void *data)
+{
+	struct app *app = data;
+	static const tam_tui_action_t rows[] = {
+		{"shortcuts", "Show keyboard shortcuts", {"Ctrl+1"}, 0},
+		{"macros", "Show text macros", {"Ctrl+2"}, 0},
+		{"apps", "Show application keys", {"Ctrl+3"}, 0},
+		{"find", "Search the page", {"Ctrl+F"}, 0},
+		{"new", "New text macro", {"Ctrl+N"}, 0},
+		{"reload", "Read the bindings again", {"Ctrl+U"}, 0},
+		{"back", "Go back or close", {"Escape"}, 0},
+		{"quit", "Quit", {"Ctrl+Q"}, 0},
+	};
+	atom_guide_open(app->win, &(tam_guide_t){
+		.program = "tam-keys", .version = TK_VERSION,
+		.context = "Keys and macros",
+		.intro = "Find what a key does, or which keys do an action. "
+			"Text macros type saved text for you.",
+		.extra = rows, .count = sizeof rows / sizeof rows[0] });
+}
+
 static void build_window(struct app *app)
 {
 	atom_style(app->win, "flush");
@@ -1805,6 +1826,7 @@ static void build_window(struct app *app)
 	atom_win_key(app->win, 0, ATOM_KEY_ESC, escape, app);
 	atom_win_key(app->win, ATOM_MOD_CTRL, ATOM_KEY_N, new_macro, app);
 	atom_win_key_filter_set(app->win, browse_keys, app);
+	atom_guide_bind(app->win, show_guide, app);
 	atom_on(app->win, ATOM_SHORTCUTS_INHIBIT_CHANGED, capture_status, app);
 	atom_on(app->win, ATOM_CLOSE, close_window, app);
 }
